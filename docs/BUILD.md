@@ -1,7 +1,7 @@
 # Guide de build et de vérification
 
-État en phase 4 : vérifications, génération de l'identité visuelle, construction
-et tests des paquets `aurion-*`.
+État en phase 5 : vérifications, génération de l'identité visuelle, construction
+et tests des sept paquets `aurion-*` (identité, bureau, écran de connexion).
 La construction de l'ISO sera documentée ici lorsqu'elle existera réellement
 (phase 6).
 
@@ -21,7 +21,7 @@ La construction de l'ISO sera documentée ici lorsqu'elle existera réellement
 | `make env` / `./scripts/check-env.sh [--strict]` | Audit OS, architecture, disque, RAM, Git |
 | `make deps` | Vérifie les profils `core` et `lint` |
 | `make deps-all` | Vérifie tous les profils |
-| `make lint` / `./scripts/lint.sh` | ShellCheck, `bash -n`, yamllint, JSON, `aurion.conf` |
+| `make lint` / `./scripts/lint.sh` | ShellCheck, `bash -n`, yamllint, JSON, Python, QML (`/usr/lib/qt6/bin/qmllint`, si installé), `aurion.conf` |
 | `make test` | Suite de tests `tests/` |
 | `make check` | `env` + `deps` + `lint` + `test` (identique au job principal de la CI) |
 | `make packages` / `./scripts/build-packages.sh [PAQUET…]` | Construit les paquets `aurion-*` dans `out/debs/`, avec lintian |

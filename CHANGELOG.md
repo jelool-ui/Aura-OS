@@ -7,6 +7,19 @@ projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté — phase 5 (bureau)
+- Paquet `aurion-look-and-feel` 0.1.0 : thèmes globaux « AURION » et
+  « AURION Light » ; panneau flottant en bas avec le lanceur (icône AURION)
+  et les tâches centrés ; zone de notification et horloge à droite ; fond
+  d'écran AURION ; écran de démarrage de session ; aperçus générés.
+- `aurion-plasma-theme` : thèmes Plasma `aurion` et `aurion-light`.
+- Paquet `aurion-sddm-theme` 0.1.0 : écran de connexion AURION reposant sur
+  l'interface Breeze inchangée.
+- `aurion-settings` : thème global AURION par défaut ; décoration Breeze
+  avec coins arrondis, contour et titre centré ; écran de connexion AURION.
+- `lint.sh` vérifie le QML avec `qmllint` (Qt 6), aussi en CI.
+- Vérification dans une vraie session Plasma 6.6 avec captures d'écran.
+
 ### Ajouté — phase 4 (identité visuelle)
 - Logo AURION OS : symbole original (arche en ogive et soleil levant),
   logotype géométrique tracé sans police, déclinaisons claire, sombre et

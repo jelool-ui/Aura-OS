@@ -18,6 +18,7 @@ python3 -m unittest discover -s tests -v
 | `test_packaging.py` | Paquets sources : champs `debian/control`, version et distribution du changelog alignées sur `aurion.conf`, format natif, scripts de maintenance, garde-fous de `aurion-base-files` (pas de fichier dans `/etc`, diversion sans renommage) ; options de `build-packages.sh` et refus de `test-packages.sh` sans `--yes` |
 | `test_kubuntu_seeds.py` | Outil `kubuntu-seeds.py` (analyse, écriture, détection d'écart) et absence de paquet de marque Kubuntu dans les listes |
 | `test_themes.py` | Générateurs de `branding/tools/` : structure des schémas KDE, contraste mesuré sur les fichiers générés (y compris liens dans les sélections et barre de titre), défauts `kdeglobals` (sans `AccentColor`), logo à jour et sans police ni ressource externe, fonds d'écran composés par format, thème Plymouth et images du spinner |
+| `test_desktop.py` | Thèmes globaux (métadonnées, réglages par défaut pointant vers des composants livrés, script de mise en page : panneau flottant en bas, groupe lanceur + tâches entre deux espaceurs, fond d'écran), splash, générateur d'aperçus, thèmes Plasma, thème SDDM (réutilise Breeze), choix d'AURION dans `aurion-settings` et `kdeglobals` |
 | `aurion_testlib.py` | Utilitaires partagés (chemins, lecture d'`aurion.conf`, exécution des scripts) |
 
 Les tests qui dépendent d'un outil absent (`shellcheck`, `yamllint`,

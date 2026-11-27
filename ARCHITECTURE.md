@@ -58,7 +58,7 @@ Légende d'état : ✅ en place · 🟡 conçu, à implémenter · ⬜ à concev
 | Module | Rôle | Sorties (paquets prévus) | État |
 |---|---|---|---|
 | `system/` | Identité système, dépôt APT, réglages par défaut, méta-paquet | `aurion-base-files` ✅, `aurion-settings` ✅ (session), `aurion-desktop` ✅ (méta), `aurion-archive-keyring` 🟡 | ✅ phase 3 |
-| `desktop/` | Thème et comportement de Plasma | `aurion-plasma-theme` ✅ (couleurs), `aurion-look-and-feel` 🟡, `aurion-sddm-theme` 🟡 | ✅ phase 4 (couleurs) |
+| `desktop/` | Thème et comportement de Plasma | `aurion-plasma-theme` ✅, `aurion-look-and-feel` ✅, `aurion-sddm-theme` ✅ | ✅ phase 5 |
 | `branding/` | Logo, palette, générateurs de thèmes | `aurion-branding` ✅ (logo, icône, fond d'écran, Plymouth) | ✅ phase 4 |
 | `installer/` | Configuration Calamares pour AURION | `aurion-calamares-settings` | 🟡 |
 | `applications/` | Pages d'accueil (`plasma-welcome`) puis applications propres si besoin | `aurion-welcome-pages`, … | ⬜ |

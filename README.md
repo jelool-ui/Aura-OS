@@ -16,17 +16,18 @@ ordinateurs de bureau et portables.
 
 | | |
 |---|---|
-| **Statut** | Phase 4 — identité visuelle et paquets `aurion-*` (aucune image ISO n'est encore produite) |
+| **Statut** | Phase 5 — bureau AURION complet en paquets (aucune image ISO n'est encore produite) |
 | **Version** | 0.1.0 (développement) — nom de code `lumen` |
 | **Base** | Ubuntu 26.04 LTS « resolute », amd64 |
 | **Bureau** | KDE Plasma 6.6 / Qt 6.10 / KF 6.24 (paquets Ubuntu 26.04), session Wayland |
 | **Licence** | GPL-3.0-or-later (code) — voir [LICENSE](LICENSE) |
 
 > ⚠️ Le projet est jeune : ce dépôt contient l'architecture, les outils de
-> vérification, l'intégration continue, l'identité visuelle (logo, couleurs,
-> fond d'écran, écran de démarrage) et cinq paquets `aurion-*`. La mise en page
-> du bureau, l'écran de connexion, l'installateur et l'ISO seront développés
-> dans les phases suivantes (voir [docs/TECHNICAL_PLAN.md](docs/TECHNICAL_PLAN.md) §8).
+> vérification, l'intégration continue, l'identité visuelle et le bureau
+> AURION (panneau centré, thèmes clair et sombre, coins arrondis, écran de
+> connexion) en sept paquets `aurion-*`. L'ISO et l'installateur seront
+> développés dans les phases suivantes (voir
+> [docs/TECHNICAL_PLAN.md](docs/TECHNICAL_PLAN.md) §8).
 
 ## Organisation du dépôt
 
