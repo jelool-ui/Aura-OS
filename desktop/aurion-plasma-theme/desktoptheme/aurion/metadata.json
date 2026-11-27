@@ -1,0 +1,19 @@
+{
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "AURION OS Project"
+      }
+    ],
+    "Category": "",
+    "Description": "AURION Plasma theme: AURION colours on the Breeze shapes",
+    "EnabledByDefault": true,
+    "Id": "aurion",
+    "License": "GPL-3.0-or-later",
+    "Name": "AURION",
+    "Name[fr]": "AURION",
+    "Version": "0.1.0",
+    "Website": "https://github.com/jelool-ui/Aura-OS"
+  },
+  "X-Plasma-API": "5.0"
+}

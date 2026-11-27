@@ -14,7 +14,8 @@
 #      python-apt (add-apt-repository, PPAs) must keep working
 #   2. aurion-branding + aurion-plasma-theme: default boot splash, icon,
 #      wallpaper, colour schemes; alternative handed back on removal
-#   3. aurion-settings: session and visual defaults, install and purge
+#   3. aurion-settings + aurion-look-and-feel + aurion-sddm-theme: session,
+#      visual defaults, global themes, login screen; install and purge
 #   4. aurion-desktop: dependency resolution (apt simulation, or a real
 #      installation with --full), without any Kubuntu branding package
 #
@@ -93,6 +94,12 @@ check() {
 # ${Status} is a dpkg-query format field, not a shell expansion.
 # shellcheck disable=SC2016
 installed() { [[ "$(dpkg-query -W -f='${Status}' "$1" 2>/dev/null)" == "install ok installed" ]]; }
+sddm_assets_exist() {
+    local key
+    for key in background logo; do
+        test -s "$(sed -n "s/^${key}=//p" /usr/share/sddm/themes/aurion/theme.conf)" || return 1
+    done
+}
 os_field() { sed -n -E "s/^$1=\"?([^\"]*)\"?$/\\1/p" /etc/os-release; }
 diversions() { dpkg-divert --list "$1" | wc -l; }
 first_line_is() { [[ "$(head -n1 "$1" 2>/dev/null)" == "$2"* ]]; }
@@ -195,8 +202,9 @@ check "boot splash alternative handed back on removal" \
     sh -c "! update-alternatives --query default.plymouth 2>/dev/null | grep -q '${plymouth_theme}'"
 check "branding files removed" test ! -e /usr/share/wallpapers/Aurion -a ! -e /usr/share/color-schemes/AurionDark.colors
 
-log_info "Scenario 3 — aurion-settings"
-settings_debs=("$(deb aurion-settings)" "$(deb aurion-branding)" "$(deb aurion-plasma-theme)")
+log_info "Scenario 3 — aurion-settings, aurion-look-and-feel, aurion-sddm-theme"
+settings_debs=("$(deb aurion-settings)" "$(deb aurion-branding)" "$(deb aurion-plasma-theme)"
+               "$(deb aurion-look-and-feel)" "$(deb aurion-sddm-theme)")
 apt_quiet install -y --no-install-recommends "${settings_debs[@]}"
 check "SDDM greeter on Wayland" grep -qx 'DisplayServer=wayland' /etc/sddm.conf.d/10-aurion-wayland.conf
 check "kwin_wayland available for the greeter" test -x /usr/bin/kwin_wayland
@@ -207,9 +215,28 @@ check "kdeglobals selects AURION Dark" grep -qx 'ColorScheme=AurionDark' /etc/xd
 check "kdeglobals colour scheme is installed" test -s /usr/share/color-schemes/AurionDark.colors
 check "default UI font (Inter) installed" test -n "$(find /usr/share/fonts -iname 'Inter*' -print -quit)"
 check "default monospace font (JetBrains Mono) installed" test -n "$(find /usr/share/fonts -iname 'JetBrainsMono*' -print -quit)"
-apt_quiet purge -y aurion-settings aurion-branding aurion-plasma-theme
+lnf=/usr/share/plasma/look-and-feel
+check "kdeglobals selects the AURION global theme" grep -qx 'LookAndFeelPackage=org.aurion.desktop' /etc/xdg/kdeglobals
+for id in org.aurion.desktop org.aurion.light.desktop; do
+    check "global theme ${id}: metadata, defaults, layout, preview" \
+        test -s "${lnf}/${id}/metadata.json" -a -s "${lnf}/${id}/contents/defaults" \
+        -a -s "${lnf}/${id}/contents/layouts/org.kde.plasma.desktop-layout.js" -a -s "${lnf}/${id}/contents/previews/preview.png"
+done
+check "session splash and its logo installed" \
+    test -s "${lnf}/org.aurion.desktop/contents/splash/Splash.qml" -a -s "${lnf}/org.aurion.desktop/contents/splash/images/aurion-logo-on-dark.svg"
+check "Plasma themes aurion and aurion-light (with colours)" \
+    test -s /usr/share/plasma/desktoptheme/aurion/colors -a -s /usr/share/plasma/desktoptheme/aurion-light/colors
+check "plasmarc selects the aurion Plasma theme" grep -qx 'name=aurion' /etc/xdg/plasmarc
+check "rounded window corners enabled" grep -qx 'RoundedCorners=true' /etc/xdg/breezerc
+check "SDDM uses the aurion theme" grep -qx 'Current=aurion' /etc/sddm.conf.d/20-aurion.conf
+check "aurion SDDM theme and the Breeze greeter it loads are installed" \
+    test -s /usr/share/sddm/themes/aurion/Main.qml -a -s /usr/share/sddm/themes/breeze/Main.qml
+check "SDDM background and logo files exist" sddm_assets_exist
+apt_quiet purge -y aurion-settings aurion-branding aurion-plasma-theme aurion-look-and-feel aurion-sddm-theme
 check "settings removed by purge" \
-    test ! -e /etc/sddm.conf.d/10-aurion-wayland.conf -a ! -e /etc/xdg/kcm-about-distrorc -a ! -e /etc/xdg/kdeglobals
+    test ! -e /etc/sddm.conf.d/10-aurion-wayland.conf -a ! -e /etc/xdg/kcm-about-distrorc -a ! -e /etc/xdg/kdeglobals \
+    -a ! -e /etc/xdg/breezerc -a ! -e /etc/xdg/plasmarc
+check "global themes and SDDM theme removed" test ! -e "${lnf}/org.aurion.desktop" -a ! -e /usr/share/sddm/themes/aurion
 
 log_info "Scenario 4 — aurion-desktop"
 desktop_debs=("$(deb aurion-desktop)" "$(deb aurion-base-files)" "${settings_debs[@]}")

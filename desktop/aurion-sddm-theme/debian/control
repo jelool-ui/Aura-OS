@@ -1,0 +1,20 @@
+Source: aurion-sddm-theme
+Section: kde
+Priority: optional
+Maintainer: AURION OS Project <noreply@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), librsvg2-bin, python3:any
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/jelool-ui/Aura-OS
+Vcs-Browser: https://github.com/jelool-ui/Aura-OS
+Vcs-Git: https://github.com/jelool-ui/Aura-OS.git
+
+Package: aurion-sddm-theme
+Architecture: all
+Multi-Arch: foreign
+Depends: aurion-branding, sddm, sddm-theme-breeze, ${misc:Depends}
+Description: AURION OS login screen for SDDM
+ The "AURION" SDDM theme: the AURION wallpaper and logo on KDE's Breeze
+ login screen, which is loaded unchanged (password entry, user list,
+ session choice, keyboard layout, virtual keyboard, accessibility and
+ power actions keep Breeze's tested behaviour).

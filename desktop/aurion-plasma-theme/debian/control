@@ -14,10 +14,9 @@ Architecture: all
 Multi-Arch: foreign
 Depends: ${misc:Depends}
 Enhances: plasma-workspace
-Description: AURION OS colour schemes for KDE Plasma
- The "AURION Dark" and "AURION Light" colour schemes (night blue,
- electric blue, white and grey), selectable in System Settings >
- Colours. Every text/background pair meets WCAG AA contrast.
- .
- Generated from the AURION OS palette. The Plasma desktop theme and
- window decoration are added by later releases of this package.
+Description: AURION OS colour schemes and Plasma themes
+ AURION OS colours for KDE Plasma, generated from the AURION OS palette:
+  - the "AURION Dark" and "AURION Light" colour schemes (System Settings >
+    Colours); every text/background pair meets WCAG AA contrast;
+  - the "AURION" and "AURION Light" Plasma themes (panels, menus and
+    widgets), which use these colours on the Breeze shapes.

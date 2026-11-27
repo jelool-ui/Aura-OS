@@ -1,0 +1,33 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Look-and-feel packages (KPackage "Plasma/LookAndFeel"). shared/ (palette,
+# generators, logo) is staged by scripts/build-packages.sh.
+
+SHARED := shared/branding
+PKG := debian/aurion-look-and-feel
+LNF := $(PKG)/usr/share/plasma/look-and-feel
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	python3 $(SHARED)/tools/make-wallpapers.py --palette $(SHARED)/palette/aurion-colors.json --out build/wallpapers
+	set -e; for variant in dark light; do \
+	    python3 make-preview.py --wallpaper build/wallpapers/$$variant/1920x1080.svg \
+	        --logo $(SHARED)/logo/aurion-symbol.svg --variant $$variant --out build/preview-$$variant.svg; \
+	    rsvg-convert -w 600 -h 338 build/preview-$$variant.svg -o build/preview-$$variant.png; done
+
+override_dh_auto_install:
+	set -e; for id in org.aurion.desktop org.aurion.light.desktop; do \
+	    install -D -m 0644 lookandfeel/$$id/metadata.json $(LNF)/$$id/metadata.json; \
+	    install -D -m 0644 lookandfeel/$$id/contents/defaults $(LNF)/$$id/contents/defaults; \
+	    install -D -m 0644 lookandfeel/layout.js $(LNF)/$$id/contents/layouts/org.kde.plasma.desktop-layout.js; \
+	done
+	install -D -m 0644 build/preview-dark.png $(LNF)/org.aurion.desktop/contents/previews/preview.png
+	install -D -m 0644 build/preview-light.png $(LNF)/org.aurion.light.desktop/contents/previews/preview.png
+	install -D -m 0644 lookandfeel/splash/Splash.qml $(LNF)/org.aurion.desktop/contents/splash/Splash.qml
+	install -D -m 0644 $(SHARED)/logo/aurion-logo-on-dark.svg \
+	    $(LNF)/org.aurion.desktop/contents/splash/images/aurion-logo-on-dark.svg
+
+override_dh_auto_clean:
+	rm -rf build

@@ -157,8 +157,12 @@ def kdeglobals(palette: dict) -> str:
         "[Icons]\n"
         "Theme=breeze-dark\n\n"
         "[KDE]\n"
+        "AutomaticLookAndFeel=false\n"
         "contrast=4\n"
-        "LookAndFeelPackage=org.kde.breezedark.desktop\n"
+        "DefaultDarkLookAndFeel=org.aurion.desktop\n"
+        "DefaultLightLookAndFeel=org.aurion.light.desktop\n"
+        "LookAndFeelPackage=org.aurion.desktop\n"
+        "widgetStyle=Breeze\n"
     )
 
 

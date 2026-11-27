@@ -26,6 +26,7 @@ override_dh_auto_install:
 	install -D -m 0644 files/plasma-env/ksshaskpass.sh $(PKG)/etc/xdg/plasma-workspace/env/aurion-ksshaskpass.sh
 	install -D -m 0644 build/kcm-about-distrorc $(PKG)/etc/xdg/kcm-about-distrorc
 	install -D -m 0644 build/themes/kdeglobals $(PKG)/etc/xdg/kdeglobals
+	install -D -m 0644 -t $(PKG)/etc/xdg files/xdg/breezerc files/xdg/ksplashrc files/xdg/kwinrc files/xdg/plasmarc
 
 override_dh_auto_clean:
 	rm -rf build

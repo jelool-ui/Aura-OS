@@ -9,7 +9,8 @@ import unittest
 from aurion_testlib import ROOT, load_conf, run_script
 
 MODULES = ["system", "desktop", "branding", "installer", "applications"]
-EXPECTED = {"aurion-base-files", "aurion-branding", "aurion-desktop", "aurion-plasma-theme", "aurion-settings"}
+EXPECTED = {"aurion-base-files", "aurion-branding", "aurion-desktop", "aurion-look-and-feel", "aurion-plasma-theme",
+            "aurion-sddm-theme", "aurion-settings"}
 STANDARDS_VERSION = "4.7.4"  # debian-policy in resolute
 
 

@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# AURION OS session splash (package aurion-look-and-feel).
+[KSplash]
+Engine=KSplashQML
+Theme=org.aurion.desktop

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# AURION OS Breeze window decoration defaults: rounded window corners,
+# thin outline, large soft shadow, centred title.
+[Common]
+OutlineEnabled=true
+ShadowSize=ShadowLarge
+ShadowStrength=160
+
+[Windeco]
+RoundedCorners=true
+TitleAlignment=AlignCenterFullWidth
+ButtonSize=ButtonDefault

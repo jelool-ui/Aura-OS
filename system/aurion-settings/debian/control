@@ -12,7 +12,10 @@ Vcs-Git: https://github.com/jelool-ui/Aura-OS.git
 Package: aurion-settings
 Architecture: all
 Depends: aurion-branding,
+         aurion-look-and-feel,
          aurion-plasma-theme,
+         aurion-sddm-theme,
+         kwin-style-breeze,
          breeze-icon-theme,
          fonts-inter,
          fonts-jetbrains-mono,
@@ -22,12 +25,13 @@ Depends: aurion-branding,
 Conflicts: kubuntu-settings-desktop
 Description: AURION OS default session settings
  System-wide defaults for the AURION OS Plasma session:
-  - "AURION Dark" colours, electric-blue accent, Inter and JetBrains Mono
-    fonts, Breeze Dark icons (/etc/xdg/kdeglobals; each user can change
-    them in System Settings);
+  - "AURION" global theme: centred floating panel, AURION Dark colours,
+    AURION Plasma theme, wallpaper and splash screen, Inter and JetBrains
+    Mono fonts, Breeze Dark icons (each user can change them in System
+    Settings);
+  - Breeze window decoration with rounded corners and a centred title;
+  - AURION login screen;
   - SDDM greeter running on Wayland (KWin), Plasma session preselected;
   - SSH passphrase prompts through ksshaskpass when it is installed;
   - AURION OS name and logo in "About this System".
- .
- The AURION look-and-feel (panel layout, default wallpaper) is added by a
- later release.
+

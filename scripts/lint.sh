@@ -8,7 +8,8 @@
 #   2. yamllint on every YAML file
 #   3. JSON validity on every JSON file
 #   4. Python syntax on every Python file
-#   5. aurion.conf format
+#   5. QML syntax (Qt 6 qmllint) when qmllint is installed
+#   6. aurion.conf format
 #
 # Exit codes: 0 = clean, 1 = at least one check failed.
 
@@ -42,6 +43,7 @@ mapfile -t shell_files < <(
 mapfile -t yaml_files < <(list_files '*.yml' '*.yaml' '.yamllint')
 mapfile -t json_files < <(list_files '*.json')
 mapfile -t python_files < <(list_files '*.py')
+mapfile -t qml_files < <(list_files '*.qml')
 
 # --- Shell -------------------------------------------------------------------
 log_info "Shell scripts: ${#shell_files[@]}"
@@ -94,6 +96,26 @@ for f in "${python_files[@]}"; do
         || { log_error "Python syntax: ${f}"; status=1; }
 done
 [[ ${#python_files[@]} -eq 0 ]] || log_ok "Python syntax"
+
+# --- QML ---------------------------------------------------------------------
+# Qt 6 qmllint, by explicit path: /usr/bin/qmllint belongs to qtchooser (Qt 5).
+# Syntax errors fail; warnings about modules not installed here are reported
+# but do not fail (the Plasma QML modules are only needed at runtime).
+QMLLINT=/usr/lib/qt6/bin/qmllint
+log_info "QML files: ${#qml_files[@]}"
+if [[ ${#qml_files[@]} -gt 0 ]]; then
+    if [[ -x "${QMLLINT}" ]]; then
+        if "${QMLLINT}" --max-warnings -1 "${qml_files[@]}" >/dev/null 2>&1; then
+            log_ok "qmllint (Qt 6)"
+        else
+            "${QMLLINT}" --max-warnings -1 "${qml_files[@]}" || true
+            log_error "qmllint reported errors"
+            status=1
+        fi
+    else
+        log_warn "qmllint (Qt 6) not installed: QML not checked (package qt6-declarative-dev-tools)."
+    fi
+fi
 
 # --- Project configuration ---------------------------------------------------
 if (aurion_load_config) >/dev/null; then

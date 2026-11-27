@@ -3,6 +3,8 @@ aurion-settings (0.1.0) resolute; urgency=medium
   * Initial release: SDDM Wayland greeter, ksshaskpass environment and
     "About this System" identification with the AURION OS logo.
   * kdeglobals defaults generated from the palette: AURION Dark colours,
-    accent colour, Inter / JetBrains Mono fonts, Breeze Dark icons.
+    Inter / JetBrains Mono fonts, Breeze Dark icons.
+  * AURION global theme by default (layout, Plasma theme, splash), Breeze
+    decoration with rounded corners, AURION SDDM theme.
 
  -- AURION OS Project <noreply@users.noreply.github.com>  Fri, 27 Nov 2026 12:00:00 +0100
