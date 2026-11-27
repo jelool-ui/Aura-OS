@@ -19,7 +19,7 @@
 # Exit codes: 0 = all scenarios passed, 1 = a check failed, 2 = usage error.
 
 # The predicates below are called indirectly through check().
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 
 set -Eeuo pipefail
 

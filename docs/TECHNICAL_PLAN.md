@@ -37,15 +37,15 @@ compilé), sauf les futures applications C++.
 
 | Paquet | Module | Contenu installé | Mécanisme |
 |---|---|---|---|
-| `aurion-base-files` | `system/` | `/usr/lib/os-release`, `/etc/lsb-release`, `/etc/issue`, `/etc/issue.net` générés depuis `aurion.conf` | `dpkg-divert --rename` des fichiers de `base-files` (preinst), retrait de la diversion à la désinstallation (postrm) |
+| `aurion-base-files` ✅ | `system/` | `/usr/lib/os-release` ; `/etc/lsb-release`, `/etc/issue`, `/etc/issue.net` (copiés par le postinst depuis `/usr/share/aurion-base-files/`) ; liens python-apt et distro-info « aurion » → Ubuntu | copie de sauvegarde `.ubuntu` puis `dpkg-divert --no-rename` (preinst), restauration à la suppression (postrm) — cf. `system/README.md` |
 | `aurion-archive-keyring` | `system/` | `/usr/share/keyrings/aurion-archive-keyring.gpg`, `/etc/apt/sources.list.d/aurion.sources` (deb822, `Signed-By`) | fichiers simples |
-| `aurion-settings` | `system/` | `/etc/xdg/kdeglobals`, `kwinrc`, `plasmarc`, `ksplashrc`, `kcminputrc`… : look-and-feel, schéma de couleurs, polices Inter / JetBrains Mono | valeurs par défaut KConfig (l'utilisateur garde la main) |
+| `aurion-settings` ✅ (session) | `system/` | phase 3 : SDDM sous Wayland, ksshaskpass, `kcm-about-distrorc` ; phase 4 : `/etc/xdg/kdeglobals`, `kwinrc`, `plasmarc`… (look-and-feel, couleurs, polices Inter / JetBrains Mono) | valeurs par défaut KConfig (l'utilisateur garde la main) ; `Conflicts: kubuntu-settings-desktop` |
 | `aurion-branding` | `branding/` | `/usr/share/aurion/branding/` (logos SVG/PNG), fonds d'écran `/usr/share/wallpapers/Aurion*/` (format KPackage), thème Plymouth `/usr/share/plymouth/themes/aurion/` | `update-alternatives default.plymouth` (postinst) |
 | `aurion-plasma-theme` | `desktop/` | schémas `/usr/share/color-schemes/AurionDark.colors` et `AurionLight.colors` (générés), thème Plasma `/usr/share/plasma/desktoptheme/aurion/`, décoration de fenêtres | KPackage, Aurorae ou réglages Breeze (cf. R6) |
 | `aurion-look-and-feel` | `desktop/` | `/usr/share/plasma/look-and-feel/org.aurion.desktop/` : `metadata.json`, script de mise en page (panneau bas flottant, tâches centrées, lanceur), splash QML | KPackage `Plasma/LookAndFeel` |
 | `aurion-sddm-theme` | `desktop/` | `/usr/share/sddm/themes/aurion/` (QML Qt 6, `QtVersion=6`), `/etc/sddm.conf.d/10-aurion.conf` | thème SDDM |
 | `aurion-calamares-settings` | `installer/` | `/etc/calamares/` (séquence, modules), `/usr/share/calamares/branding/aurion/` | `Provides/Conflicts: calamares-settings-ubuntu-flavor`, `Depends: calamares-settings-ubuntu-common` (même modèle que Kubuntu) |
-| `aurion-desktop` | `system/` | aucun fichier : méta-paquet | `Depends:` liste Plasma choisie + tous les `aurion-*` |
+| `aurion-desktop` ✅ | `system/` | aucun fichier : méta-paquet | `Depends:` liste reprise de Kubuntu (seeds) + paquets `aurion-*` existants |
 
 ### 2.2 Le méta-paquet `aurion-desktop` ne dépend pas de `kubuntu-desktop`
 
@@ -172,7 +172,7 @@ possibilité de figer l'archive à une date avec `snapshot.ubuntu.com`.
 | R1 | Les paquets KDE sont dans *universe* : support de l'équipe Kubuntu sur 3 ans (jusqu'en avril 2029), pas de suivi de sécurité Canonical standard | Moyen | Suivre les mises à jour de Kubuntu, documenter la durée de support |
 | R2 | Plasma 6 sous Wayland par défaut : `kubuntu-desktop` n'installe que `plasma-session-wayland` ; `kwin-x11` 6.6.4 existe à part | Moyen | **Wayland uniquement par défaut** ; pilotes NVIDIA récents via `ubuntu-drivers` ; X11 non installé (décision à confirmer) |
 | R3 | Liste du méta-paquet à maintenir à la main (cf. §2.2) | Moyen | Test de dérive hebdomadaire |
-| R4 | Diversion de fichiers de `base-files` (`os-release`) | Moyen | Tests d'installation, mise à jour et suppression dans un conteneur ; `ID_LIKE="ubuntu debian"` et `UBUNTU_CODENAME=resolute` conservés pour la compatibilité des outils et PPA |
+| R4 | Diversion de fichiers de `base-files` (`os-release`) | Moyen → **traité** | Phase 3 : deux défauts trouvés et corrigés par les tests (conffiles supprimés à la purge ; python-apt sans modèle « aurion » cassant `add-apt-repository`). Cycle de vie testé en CI à chaque push |
 | R5 | Secure Boot : seuls le shim, le GRUB et le noyau signés par Canonical démarrent ; le GRUB signé lit sa configuration dans `/EFI/ubuntu/` | Moyen | Paquets signés non modifiés ; test OVMF Secure Boot |
 | R6 | Coins arrondis : la décoration Breeze/Aurorae arrondit la barre de titre ; l'arrondi du bas des fenêtres n'est pas garanti par les outils standard | Moyen | Prototype en phase 5 ; à défaut, effet KWin C++ dédié (charge à évaluer) |
 | R7 | Pas de mode d'installation sans surveillance officiel dans Calamares | Moyen | Liste de vérification manuelle pour chaque release, automatisation (QEMU + QMP ou openQA) à étudier |
@@ -186,7 +186,7 @@ possibilité de figer l'archive à une date avec `snapshot.ubuntu.com`.
 
 | Phase | Contenu | Critères d'acceptation |
 |---|---|---|
-| **3 — Infrastructure de paquets** | `scripts/build-packages.sh`, `aurion-base-files`, `aurion-desktop` (méta), tests d'installation en conteneur, `lintian` en CI | les paquets s'installent, se mettent à jour et se suppriment proprement dans `ubuntu:26.04` ; `os-release` affiche AURION OS et la suppression restaure Ubuntu ; CI verte |
+| **3 — Infrastructure de paquets** ✅ | `scripts/build-packages.sh`, `scripts/test-packages.sh`, `aurion-base-files`, `aurion-settings` (session), `aurion-desktop` (méta), `lintian` et cycle de vie en CI | atteint : installation, réinstallation de `base-files`, mise à jour, suppression (fichiers Ubuntu restaurés à l'identique), purge ; `add-apt-repository`/PPA fonctionnels ; `aurion-desktop` résolu sans marque Kubuntu |
 | 4 — Identité | générateur de thèmes, `aurion-branding` (logo, fonds d'écran, Plymouth), `aurion-plasma-theme` (couleurs), `aurion-settings` | schémas de couleurs générés et valides, contraste AA, installation testée |
 | 5 — Bureau | `aurion-look-and-feel` (panneau, lanceur, splash), thème Plasma, décoration, `aurion-sddm-theme` | `qmllint`, `qmltestrunner` et `kpackagetool6` passent ; captures dans une session Plasma de test |
 | 6 — ISO | `scripts/build-iso.sh`, dépôt local, tests de structure et de démarrage QEMU BIOS / UEFI / Secure Boot | l'ISO démarre en session live Plasma dans les trois modes |

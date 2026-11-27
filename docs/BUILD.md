@@ -1,8 +1,8 @@
 # Guide de build et de vérification
 
-État en phase 2 : seules les vérifications sont disponibles. Les commandes de
-construction des paquets et de l'ISO seront ajoutées ici lorsqu'elles
-existeront réellement.
+État en phase 3 : vérifications, construction et tests des paquets `aurion-*`.
+La construction de l'ISO sera documentée ici lorsqu'elle existera réellement
+(phase 6).
 
 ## Hôte de référence
 
@@ -22,7 +22,9 @@ existeront réellement.
 | `make deps-all` | Vérifie tous les profils |
 | `make lint` / `./scripts/lint.sh` | ShellCheck, `bash -n`, yamllint, JSON, `aurion.conf` |
 | `make test` | Suite de tests `tests/` |
-| `make check` | `env` + `deps` + `lint` + `test` (identique à la CI) |
+| `make check` | `env` + `deps` + `lint` + `test` (identique au job principal de la CI) |
+| `make packages` / `./scripts/build-packages.sh [PAQUET…]` | Construit les paquets `aurion-*` dans `out/debs/`, avec lintian |
+| `make test-packages` / `./scripts/test-packages.sh --yes [--full]` | **Destructif** : tests d'installation, mise à jour, suppression et purge (système 26.04 jetable, root) |
 
 ## Profils de dépendances
 
@@ -61,6 +63,56 @@ Codes de sortie de `check-deps.sh` : `0` tout est présent, `1` il manque des
 éléments (la commande `apt-get` correspondante est affichée), `2` erreur
 d'utilisation.
 
+## Paquets Debian
+
+Prérequis : profil `packaging` (sur l'hôte 26.04) :
+
+```bash
+./scripts/check-deps.sh --profile core --profile packaging --install
+```
+
+Construire tous les paquets (sans root ; les erreurs et avertissements lintian
+font échouer le build) :
+
+```bash
+./scripts/build-packages.sh
+```
+
+Construire un seul paquet, ou lister les paquets sources :
+
+```bash
+./scripts/build-packages.sh aurion-base-files
+```
+
+```bash
+./scripts/build-packages.sh --list
+```
+
+Chaque paquet source `<module>/<paquet>/debian/` est copié dans
+`build/pkg/<paquet>/` avec `aurion.conf`, puis construit avec
+`dpkg-buildpackage -b --no-sign`. Le journal se trouve dans
+`build/pkg/<paquet>.build.log`.
+
+Tests de cycle de vie, **uniquement** dans un environnement Ubuntu 26.04
+jetable (conteneur, chroot, VM), en root, car ils modifient le système :
+
+```bash
+./scripts/test-packages.sh --yes
+```
+
+Avec `--full`, `aurion-desktop` est réellement installé (environ 1 600
+paquets) au lieu d'une simulation APT.
+
+Resynchroniser le méta-paquet avec `kubuntu-desktop` après un écart signalé :
+
+```bash
+python3 system/aurion-desktop/kubuntu-seeds.py --check
+```
+
+```bash
+python3 system/aurion-desktop/kubuntu-seeds.py --write
+```
+
 ## Intégration continue
 
 Le workflow `Validate` (`.github/workflows/validate.yml`) s'exécute sur chaque
@@ -68,4 +120,7 @@ push vers `main`, `claude/**`, `feature/**`, `fix/**`, sur chaque pull request
 et à la demande (`workflow_dispatch`). Son job principal tourne dans un
 conteneur `ubuntu:26.04` et lance les mêmes étapes que `make check`, plus
 `check-deps.sh --profile all --available` et une recherche de fichiers secrets
-suivis ; un second job exécute actionlint.
+suivis. Le job `packages` (conteneur `ubuntu:26.04`) construit les paquets,
+exécute lintian et les tests de cycle de vie, puis publie les `.deb` comme
+artefact `aurion-debs`. Un job exécute actionlint. Le workflow hebdomadaire
+`Kubuntu drift` compare `aurion-desktop` à `kubuntu-desktop`.

@@ -9,16 +9,17 @@ ordinateurs de bureau et portables.
 
 | | |
 |---|---|
-| **Statut** | Phase 2 — plan technique (aucune image ISO n'est encore produite) |
+| **Statut** | Phase 3 — premiers paquets `aurion-*` (aucune image ISO n'est encore produite) |
 | **Version** | 0.1.0 (développement) — nom de code `lumen` |
 | **Base** | Ubuntu 26.04 LTS « resolute », amd64 |
 | **Bureau** | KDE Plasma 6.6 / Qt 6.10 / KF 6.24 (paquets Ubuntu 26.04), session Wayland |
 | **Licence** | GPL-3.0-or-later (code) — voir [LICENSE](LICENSE) |
 
-> ⚠️ Le projet est à son tout début : ce dépôt contient l'architecture, les
-> conventions, les outils de vérification et l'intégration continue. Les
-> composants système, le thème, l'installateur et l'ISO seront développés dans
-> les phases suivantes (voir [ARCHITECTURE.md](ARCHITECTURE.md)).
+> ⚠️ Le projet est jeune : ce dépôt contient l'architecture, les outils de
+> vérification, l'intégration continue et les premiers paquets système
+> (`aurion-base-files`, `aurion-settings`, `aurion-desktop`). Le thème,
+> l'installateur et l'ISO seront développés dans les phases suivantes (voir
+> [docs/TECHNICAL_PLAN.md](docs/TECHNICAL_PLAN.md) §8).
 
 ## Organisation du dépôt
 
@@ -73,6 +74,12 @@ Lancer toutes les vérifications exécutées par la CI :
 
 ```bash
 make check
+```
+
+Construire les paquets `aurion-*` (profil `packaging` requis) :
+
+```bash
+make packages
 ```
 
 Voir [docs/BUILD.md](docs/BUILD.md) pour le détail des commandes et des profils

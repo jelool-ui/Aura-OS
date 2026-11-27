@@ -7,6 +7,28 @@ projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté — phase 3 (infrastructure de paquets)
+- `scripts/build-packages.sh` : construction sans root de chaque paquet source,
+  lintian bloquant (erreurs et avertissements), sortie dans `out/debs/`.
+- `scripts/test-packages.sh` : tests de cycle de vie (installation,
+  réinstallation de `base-files`, mise à jour, suppression, purge) dans un
+  système 26.04 jetable.
+- Paquet `aurion-base-files` 0.1.0 : identité AURION OS (`os-release`,
+  `lsb-release`, `issue`) générée depuis `aurion.conf`, diversions sans
+  renommage, données python-apt/distro-info pour que `add-apt-repository` et
+  les PPA continuent de fonctionner.
+- Paquet `aurion-settings` 0.1.0 : écran de connexion SDDM sous Wayland,
+  ksshaskpass, identification dans « À propos de ce système ».
+- Paquet `aurion-desktop` 0.1.0 : méta-paquet reprenant `kubuntu-desktop` sans
+  sa marque ; outil `kubuntu-seeds.py` et workflow hebdomadaire de détection
+  d'écart.
+- CI : job `packages` (build, lintian, cycle de vie, artefact `aurion-debs`).
+- `lint.sh` couvre les scripts de maintenance Debian et la syntaxe Python.
+
+### Corrigé
+- Profil `packaging` : ajout de `build-essential`, exigé par
+  `dpkg-buildpackage`.
+
 ### Modifié
 - Phase 2 — base retenue : **Ubuntu 26.04 LTS « resolute »** (Plasma 6.6,
   Qt 6.10, KF 6.24) au lieu d'Ubuntu 24.04 ; manifestes de dépendances

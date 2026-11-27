@@ -14,11 +14,18 @@ python3 -m unittest discover -s tests -v
 | `test_config.py` | Clés obligatoires d'`aurion.conf`, identité, SemVer, identifiants compatibles Debian, cohérence base Ubuntu ↔ version Plasma/Qt, refus du code shell, absence de secrets |
 | `test_branding.py` | Palette : couleurs hexadécimales, rôles identiques en clair/sombre, résolution des tokens, contraste WCAG AA, absence de marques tierces |
 | `test_scripts.py` | Exécution réelle de `check-deps.sh`, `check-env.sh`, `lib/common.sh` et `lint.sh` avec des manifestes, fichiers `os-release` et configurations de test (succès, manques, erreurs d'usage, tentatives d'injection) |
+| `test_release_files.py` | Générateur d'`os-release`/`lsb-release`/`issue` : syntaxe os-release(5), identité, compatibilité Ubuntu (`VERSION_CODENAME`, `ID_LIKE`), refus d'une configuration invalide |
+| `test_packaging.py` | Paquets sources : champs `debian/control`, version et distribution du changelog alignées sur `aurion.conf`, format natif, scripts de maintenance, garde-fous de `aurion-base-files` (pas de fichier dans `/etc`, diversion sans renommage) ; options de `build-packages.sh` et refus de `test-packages.sh` sans `--yes` |
+| `test_kubuntu_seeds.py` | Outil `kubuntu-seeds.py` (analyse, écriture, détection d'écart) et absence de paquet de marque Kubuntu dans les listes |
 | `aurion_testlib.py` | Utilitaires partagés (chemins, lecture d'`aurion.conf`, exécution des scripts) |
 
 Les tests qui dépendent d'un outil absent (`shellcheck`, `yamllint`,
 `dpkg-query`) sont ignorés (*skipped*) et non échoués ; la CI installe ces
 outils, ils y sont donc toujours exécutés.
 
-Phases suivantes : `lintian` sur les paquets, `qmllint`/`qmltestrunner`,
-démarrage de l'ISO dans QEMU (BIOS/UEFI).
+Tests d'intégration hors de cette suite (ils exigent un système 26.04 jetable) :
+`scripts/build-packages.sh` (lintian) et `scripts/test-packages.sh --yes`
+(cycle de vie), exécutés par le job CI `packages`.
+
+Phases suivantes : `qmllint`/`qmltestrunner`, démarrage de l'ISO dans QEMU
+(BIOS/UEFI).
