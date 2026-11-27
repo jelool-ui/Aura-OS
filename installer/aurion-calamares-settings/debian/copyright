@@ -1,0 +1,39 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: aurion-calamares-settings
+Upstream-Contact: https://github.com/jelool-ui/Aura-OS/issues
+Source: https://github.com/jelool-ui/Aura-OS
+
+Files: *
+Copyright: 2026 AURION OS Project
+License: GPL-3+
+
+Files: calamares/*
+Copyright: 2026 AURION OS Project
+           2014 Rohan Garg and the Kubuntu developers
+License: GPL-3+
+Comment: The Calamares configuration is adapted from calamares-settings-kubuntu
+ 26.04.12 (GPL-3+): module sequence, mount, partition, users and fstab
+ settings.
+
+Files: branding/*
+Copyright: 2026 AURION OS Project
+License: GPL-3+
+Comment: The logo images of the branding (logo.png, icon.png, welcome.png)
+ are rendered at build time from branding/logo of the AURION OS repository
+ and are licensed under CC-BY-SA-4.0 like the rest of the AURION OS
+ artwork (see the copyright file of aurion-branding). The name and logo
+ "AURION OS" identify the project.
+
+License: GPL-3+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+ .
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ GNU General Public License for more details.
+ .
+ On Debian systems, the complete text of the GNU General Public License
+ version 3 can be found in "/usr/share/common-licenses/GPL-3".

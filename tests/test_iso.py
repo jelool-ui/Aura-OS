@@ -2,6 +2,7 @@
 """Live ISO: image configuration, build script safeguards, QEMU test helpers."""
 
 import importlib.util
+import os
 import re
 import struct
 import unittest
@@ -65,6 +66,10 @@ class TestBuildScript(unittest.TestCase):
         cls.text = BUILD.read_text()
 
     def test_requires_root(self) -> None:
+        # As root with packages in out/debs this would start a real build
+        # (found when the suite ran as root in a 26.04 chroot).
+        if os.geteuid() == 0:
+            self.skipTest("running as root: build-iso.sh would really build")
         result = run_script("build-iso.sh")
         self.assertNotEqual(result.returncode, 0)
         if "Must run as root" not in result.stdout:

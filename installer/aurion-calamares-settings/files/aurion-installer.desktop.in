@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Install @AURION_NAME@
+Name[fr]=Installer @AURION_NAME@
+GenericName=System Installer
+GenericName[fr]=Installateur du système
+Comment=Install @AURION_NAME@ @AURION_VERSION@ on this computer
+Comment[fr]=Installer @AURION_NAME@ @AURION_VERSION@ sur cet ordinateur
+Exec=/usr/bin/aurion-installer
+Icon=aurion-logo
+Terminal=false
+StartupNotify=true
+Categories=Qt;System;
+Keywords=installer;calamares;system;install;
+Keywords[fr]=installateur;calamares;système;installer;

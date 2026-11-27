@@ -1,0 +1,30 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Called by Calamares at the end of an installation (shellprocess@logs) with
+# the target root as argument: keeps the installer log and the media
+# information in /var/log/installer of the installed system.
+
+set -eu
+
+root=${1:?usage: aurion-installer-logs TARGET_ROOT}
+dir="${root}/var/log/installer"
+mkdir -p "${dir}"
+
+for log in "${HOME:-/root}/.cache/calamares/session.log" /root/.cache/calamares/session.log; do
+    if [ -f "${log}" ]; then
+        cp "${log}" "${dir}/calamares.log"
+        break
+    fi
+done
+[ ! -f /cdrom/.disk/info ] || cp /cdrom/.disk/info "${dir}/media-info"
+[ ! -f /var/log/casper.log ] || cp /var/log/casper.log "${dir}/casper.log"
+# Packages of the freshly installed system, for later comparisons (the
+# ${...} fields belong to dpkg-query, not to the shell).
+# shellcheck disable=SC2016
+chroot "${root}" dpkg-query -W -f '${Package}\t${Version}\n' >"${dir}/initial-packages.txt"
+
+# The log may contain the user's name and host name: readable by root only.
+chmod 0600 "${dir}"/*
+chmod 0644 "${dir}/initial-packages.txt"
+[ ! -f "${dir}/media-info" ] || chmod 0644 "${dir}/media-info"

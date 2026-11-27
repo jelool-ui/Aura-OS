@@ -1,0 +1,39 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# AURION OS live session (casper-bottom, runs only when booting the live
+# image; /root is the live system): put the installer launcher on the live
+# user's desktop. casper's 25adduser only does this for the installers of
+# Ubuntu's flavours.
+
+PREREQ=""
+DESCRIPTION="Adding the AURION OS installer to the desktop..."
+
+prereqs()
+{
+    echo "${PREREQ}"
+}
+
+case ${1} in
+    prereqs)
+        prereqs
+        exit 0
+        ;;
+esac
+
+# Provided by casper inside the initramfs (USERNAME comes from casper.conf).
+# shellcheck source=/dev/null
+. /scripts/casper-functions
+
+launcher=/usr/share/applications/aurion-installer.desktop
+[ -f "/root${launcher}" ] || exit 0
+[ -n "${USERNAME:-}" ] || exit 0
+
+log_begin_msg "${DESCRIPTION}"
+
+chroot /root install -d -o "${USERNAME}" -g "${USERNAME}" "/home/${USERNAME}/Desktop"
+# Executable: Plasma starts desktop files on the desktop only when they are.
+chroot /root install -m 0755 -o "${USERNAME}" -g "${USERNAME}" "${launcher}" \
+    "/home/${USERNAME}/Desktop/aurion-installer.desktop"
+
+log_end_msg

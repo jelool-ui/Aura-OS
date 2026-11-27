@@ -1,0 +1,8 @@
+aurion-calamares-settings (0.1.0) resolute; urgency=medium
+
+  * Initial release: Calamares 3.3 configuration adapted from
+    calamares-settings-kubuntu 26.04, offline BIOS/UEFI bootloader setup,
+    removal of live-only packages, AURION OS branding and slideshow
+    (English, French), launcher in the menu and on the live desktop.
+
+ -- AURION OS Project <noreply@users.noreply.github.com>  Fri, 27 Nov 2026 12:00:00 +0100

@@ -11,7 +11,8 @@
 # Steps
 #   1. local APT repository from out/debs (apt-ftparchive)
 #   2. debootstrap resolute, then installer/iso/packages.list in a chroot
-#      (services are not started: policy-rc.d)
+#      (services are not started: policy-rc.d); grub-efi-amd64 kept on the
+#      ISO in /pool for offline UEFI installations
 #   3. live configuration: casper.conf, empty machine-id, apt cleanup,
 #      initramfs regenerated with casper
 #   4. casper/filesystem.squashfs (+ .size, .manifest), kernel and initrd
@@ -174,6 +175,29 @@ EOF
     log_ok "$(in_chroot dpkg-query -W -f='.\n' | wc -l) packages installed"
 }
 
+# The installer works offline. The live system carries grub-pc (BIOS) and
+# the UEFI binaries with the signed shim and GRUB; a UEFI installation
+# replaces grub-pc with grub-efi-amd64, which conflicts with it and so is
+# kept on the ISO (/pool) instead, at exactly the version of the installed
+# grub-efi-amd64-bin it depends on (both come from Ubuntu's grub2-unsigned
+# source, whose version differs from grub-pc's)
+# (aurion-calamares-settings: bootloader_packages_context.conf).
+fetch_pool() {
+    local version pool deb
+    # shellcheck disable=SC2016  # ${Version} is a dpkg-query field
+    version="$(in_chroot dpkg-query -W -f='${Version}' grub-efi-amd64-bin)"
+    pool="${IMAGE}/pool/main/g/grub2"
+    mkdir -p "${pool}" "${CHROOT}/var/tmp/aurion-pool"
+    in_chroot sh -c "cd /var/tmp/aurion-pool && apt-get download -q 'grub-efi-amd64=${version}'" \
+        >>"${WORK}/apt.log" 2>&1 || { tail -n 10 "${WORK}/apt.log" >&2; die "grub-efi-amd64 download failed"; }
+    mv "${CHROOT}"/var/tmp/aurion-pool/grub-efi-amd64_*_amd64.deb "${pool}/"
+    rmdir "${CHROOT}/var/tmp/aurion-pool"
+    deb="$(find "${pool}" -name 'grub-efi-amd64_*_amd64.deb')"
+    [[ "$(dpkg-deb -f "${deb}" Version)" == "${version}" ]] \
+        || die "grub-efi-amd64 on the ISO does not match grub-efi-amd64-bin ${version}"
+    log_ok "pool: $(basename "${deb}")"
+}
+
 # --- 3. Live configuration ------------------------------------------------------
 configure() {
     log_info "3/6 Live configuration"
@@ -293,6 +317,7 @@ started=$(date +%s)
 reset_workdir
 make_repo
 bootstrap
+fetch_pool
 configure
 make_live
 make_boot

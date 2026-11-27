@@ -4,12 +4,28 @@
 # repository built from out/debs/.
 #
 # Not included in 0.1.0 (see installer/README.md): a web browser (Firefox is
-# a snap on Ubuntu; snap seeding is planned for phase 8) and the installer
-# (Calamares, phase 7).
+# a snap on Ubuntu; snap seeding is planned for phase 8).
+#
+# Everything here except casper and aurion-calamares-settings (removed by the
+# installer) ends up on installed systems: packages the installed system
+# needs are listed here explicitly, not left as dependencies of the
+# installer, which apt would autoremove with it.
 
 # Kernel and live boot
 linux-generic
 casper
+
+# Installer (live only) and what installed systems need to boot: GRUB for
+# BIOS, UEFI binaries with the Canonical-signed GRUB and Microsoft-signed
+# shim (Secure Boot), EFI boot entries, LUKS encryption.
+aurion-calamares-settings
+grub-pc
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed
+efibootmgr
+cryptsetup
+cryptsetup-initramfs
 
 # AURION OS desktop (Plasma 6 selection from kubuntu-desktop, AURION identity)
 aurion-desktop

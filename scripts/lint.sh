@@ -117,6 +117,23 @@ if [[ ${#qml_files[@]} -gt 0 ]]; then
     fi
 fi
 
+# The installer slideshow is a template (show.qml.in): check the rendered file.
+branding_tool="${AURION_ROOT}/installer/aurion-calamares-settings/make-branding.py"
+if [[ -x "${QMLLINT}" && -f "${branding_tool}" ]]; then
+    render_dir="$(mktemp -d)"
+    if python3 "${branding_tool}" --conf "${AURION_ROOT}/aurion.conf" \
+        --palette "${AURION_ROOT}/branding/palette/aurion-colors.json" --out "${render_dir}" \
+        && "${QMLLINT}" --max-warnings -1 -I /usr/share/calamares/qml \
+            "${render_dir}/branding/show.qml" >/dev/null 2>&1; then
+        log_ok "qmllint: installer slideshow"
+    else
+        "${QMLLINT}" --max-warnings -1 -I /usr/share/calamares/qml "${render_dir}/branding/show.qml" || true
+        log_error "installer slideshow: rendering or qmllint failed"
+        status=1
+    fi
+    rm -r -- "${render_dir:?}"
+fi
+
 # --- Project configuration ---------------------------------------------------
 if (aurion_load_config) >/dev/null; then
     log_ok "aurion.conf"

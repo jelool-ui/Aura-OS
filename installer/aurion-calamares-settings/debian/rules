@@ -1,0 +1,36 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+# aurion.conf and shared/ (palette, logo) are staged next to debian/ by
+# scripts/build-packages.sh.
+
+SHARED := shared/branding
+PKG := debian/aurion-calamares-settings
+BRANDING := $(PKG)/etc/calamares/branding/aurion
+LRELEASE := /usr/lib/qt6/bin/lrelease
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	python3 make-branding.py --conf aurion.conf --palette $(SHARED)/palette/aurion-colors.json --out build
+	set -e; for ts in build/branding/lang/*.ts; do \
+	    $(LRELEASE) -silent "$$ts" -qm "$${ts%.ts}.qm"; done
+	rsvg-convert -w 128 -h 128 $(SHARED)/logo/aurion-symbol.svg -o build/branding/logo.png
+	rsvg-convert -w 64 -h 64 $(SHARED)/logo/aurion-symbol.svg -o build/branding/icon.png
+	rsvg-convert -w 520 $(SHARED)/logo/aurion-logo-on-dark.svg -o build/branding/welcome.png
+
+override_dh_auto_install:
+	install -D -m 0644 calamares/settings.conf $(PKG)/etc/calamares/settings.conf
+	install -D -m 0644 -t $(PKG)/etc/calamares/modules calamares/modules/*.conf
+	install -D -m 0644 -t $(BRANDING) build/branding/branding.desc build/branding/show.qml \
+	    build/branding/logo.png build/branding/icon.png build/branding/welcome.png
+	install -D -m 0644 -t $(BRANDING)/lang build/branding/lang/*.qm
+	install -D -m 0755 files/aurion-installer $(PKG)/usr/bin/aurion-installer
+	install -D -m 0644 files/aurion-installer.1 $(PKG)/usr/share/man/man1/aurion-installer.1
+	install -D -m 0755 files/aurion-installer-logs $(PKG)/usr/libexec/aurion-installer-logs
+	install -D -m 0644 build/aurion-installer.desktop $(PKG)/usr/share/applications/aurion-installer.desktop
+	install -D -m 0755 files/casper/38aurion_installer \
+	    $(PKG)/usr/share/initramfs-tools/scripts/casper-bottom/38aurion_installer
+
+override_dh_auto_clean:
+	rm -rf build

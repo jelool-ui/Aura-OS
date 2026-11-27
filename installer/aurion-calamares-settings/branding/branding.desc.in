@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# AURION OS branding for Calamares. @AURION_*@ values come from aurion.conf
+# (debian/rules); the images are rendered from the logo sources at build
+# time.
+---
+componentName: aurion
+
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+
+windowExpanding: normal
+windowSize: 1100px,720px
+windowPlacement: center
+
+sidebar: widget
+navigation: widget
+
+strings:
+    productName:         "@AURION_NAME@"
+    shortProductName:    "AURION"
+    version:             "@AURION_VERSION@"
+    shortVersion:        "@AURION_VERSION@"
+    versionedName:       "@AURION_NAME@ @AURION_VERSION@"
+    shortVersionedName:  "AURION @AURION_VERSION@"
+    bootloaderEntryName: "@AURION_NAME@"
+    productUrl:          "@AURION_HOME_URL@"
+    supportUrl:          "@AURION_BUG_URL@"
+    knownIssuesUrl:      "@AURION_BUG_URL@"
+
+images:
+    productLogo:         "logo.png"
+    productIcon:         "icon.png"
+    productWelcome:      "welcome.png"
+
+slideshow:               "show.qml"
+slideshowAPI:            2
+
+style:
+    SidebarBackground:        "@COLOR_SIDEBAR@"
+    SidebarText:              "@COLOR_TEXT@"
+    SidebarTextCurrent:       "@COLOR_ON_ACCENT@"
+    SidebarBackgroundCurrent: "@COLOR_ACCENT@"

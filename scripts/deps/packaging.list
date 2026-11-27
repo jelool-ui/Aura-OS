@@ -9,3 +9,4 @@ fakeroot|fakeroot|Root-less package builds
 -|build-essential|Implicit build dependency required by dpkg-buildpackage
 rsvg-convert|librsvg2-bin|Render SVG artwork to PNG (aurion-branding)
 -|plymouth-theme-spinner|Boot splash password-dialog images (aurion-branding build)
+-|qt6-l10n-tools|Compile the installer slideshow translations (aurion-calamares-settings build)

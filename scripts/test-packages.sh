@@ -18,6 +18,8 @@
 #      visual defaults, global themes, login screen; install and purge
 #   4. aurion-desktop: dependency resolution (apt simulation, or a real
 #      installation with --full), without any Kubuntu branding package
+#   5. aurion-calamares-settings: Calamares configuration, modules present
+#      in Calamares, branding, launcher, casper script; install and purge
 #
 # Exit codes: 0 = all scenarios passed, 1 = a check failed, 2 = usage error.
 
@@ -99,6 +101,15 @@ sddm_assets_exist() {
     for key in background logo; do
         test -s "$(sed -n "s/^${key}=//p" /usr/share/sddm/themes/aurion/theme.conf)" || return 1
     done
+}
+# Every module of /etc/calamares/settings.conf (instances by their module
+# name) exists in the installed Calamares.
+calamares_modules_exist() {
+    local module dir=/usr/lib/x86_64-linux-gnu/calamares/modules
+    while read -r module; do
+        module="${module%%@*}"
+        test -e "${dir}/${module}/module.desc" || { echo "missing Calamares module: ${module}" >&2; return 1; }
+    done < <(sed -n -E 's/^  - ([a-z]+(@[a-z_-]+)?)$/\1/p' /etc/calamares/settings.conf)
 }
 os_field() { sed -n -E "s/^$1=\"?([^\"]*)\"?$/\\1/p" /etc/os-release; }
 diversions() { dpkg-divert --list "$1" | wc -l; }
@@ -259,6 +270,27 @@ if [[ ${full} -eq 1 ]]; then
     check "plasma-desktop installed" installed plasma-desktop
     check "no Kubuntu branding installed" sh -c "! dpkg-query -W -f='\${Package} \${Status}\n' 2>/dev/null | awk '/ installed\$/ {print \$1}' | grep -Eq '${BRANDING_RE}'"
 fi
+
+log_info "Scenario 5 — aurion-calamares-settings"
+apt_quiet install -y --no-install-recommends "$(deb aurion-calamares-settings)"
+cal=/etc/calamares
+check "Calamares settings and modules installed" \
+    test -s "${cal}/settings.conf" -a -s "${cal}/modules/partition.conf" -a -s "${cal}/modules/bootloader_packages_context.conf"
+check "settings select the aurion branding" grep -qx 'branding: aurion' "${cal}/settings.conf"
+check "every module listed in the sequence is provided by Calamares" calamares_modules_exist
+check "branding: description, slideshow, images, French translation" \
+    test -s "${cal}/branding/aurion/branding.desc" -a -s "${cal}/branding/aurion/show.qml" \
+    -a -s "${cal}/branding/aurion/logo.png" -a -s "${cal}/branding/aurion/welcome.png" \
+    -a -s "${cal}/branding/aurion/lang/calamares-aurion_fr.qm"
+check "branding names the product" grep -q "productName: *\"${AURION_NAME}\"" "${cal}/branding/aurion/branding.desc"
+check "launcher, log helper and menu entry installed" \
+    test -x /usr/bin/aurion-installer -a -x /usr/libexec/aurion-installer-logs -a -s /usr/share/applications/aurion-installer.desktop
+check "launcher scripts are valid shell" sh -n /usr/bin/aurion-installer
+check "casper script for the live desktop launcher installed" \
+    test -x /usr/share/initramfs-tools/scripts/casper-bottom/38aurion_installer
+apt_quiet purge -y aurion-calamares-settings
+check "installer configuration removed by purge" \
+    test ! -e "${cal}/settings.conf" -a ! -e "${cal}/branding/aurion" -a ! -e /usr/bin/aurion-installer
 
 echo
 if [[ ${failures} -eq 0 ]]; then

@@ -1,0 +1,38 @@
+Source: aurion-calamares-settings
+Section: admin
+Priority: optional
+Maintainer: AURION OS Project <noreply@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               librsvg2-bin,
+               python3:any,
+               qt6-l10n-tools
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/jelool-ui/Aura-OS
+Vcs-Browser: https://github.com/jelool-ui/Aura-OS
+Vcs-Git: https://github.com/jelool-ui/Aura-OS.git
+
+Package: aurion-calamares-settings
+Architecture: all
+Depends: calamares (>= 3.3),
+         cryptsetup,
+         qml6-module-qtquick,
+         rsync,
+         squashfs-tools,
+         sudo,
+         ${misc:Depends}
+Conflicts: calamares-settings-ubuntu-flavor
+Description: AURION OS installer (Calamares configuration and branding)
+ Configuration of the Calamares system installer for the AURION OS live
+ image:
+  - pages: welcome, location, keyboard, partitioning (automatic layouts
+    with optional LUKS2 encryption), user account, summary;
+  - offline installation from the live filesystem, BIOS or UEFI, with the
+    signed shim and GRUB for Secure Boot;
+  - live-only packages (casper, the installer itself) removed from the
+    installed system;
+  - AURION OS branding: colours, logo and installation slideshow (English
+    and French);
+  - "Install AURION OS" launcher in the menu and on the live desktop.
+ .
+ This package is meant for the live image only.
