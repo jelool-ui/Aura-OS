@@ -4,5 +4,6 @@ aurion-base-files (0.1.0) resolute; urgency=medium
     generated from aurion.conf; Ubuntu files diverted.
   * Point the python-apt templates and distro-info data for "aurion" to
     Ubuntu's, so that add-apt-repository and PPAs keep working.
+  * os-release LOGO=aurion-logo (icon shipped by aurion-branding).
 
  -- AURION OS Project <noreply@users.noreply.github.com>  Fri, 27 Nov 2026 12:00:00 +0100

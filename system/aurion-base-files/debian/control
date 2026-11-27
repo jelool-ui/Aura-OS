@@ -12,6 +12,7 @@ Vcs-Git: https://github.com/jelool-ui/Aura-OS.git
 Package: aurion-base-files
 Architecture: all
 Depends: base-files (>= 14ubuntu6), ${misc:Depends}
+Recommends: aurion-branding
 Description: AURION OS system identification
  Identifies the system as AURION OS: /usr/lib/os-release (also read
  through /etc/os-release and by lsb_release), /etc/lsb-release,

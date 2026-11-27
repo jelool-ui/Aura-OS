@@ -1,5 +1,6 @@
 # AURION OS: "About this System" (Info Center) identification.
 [General]
+LogoPath=/usr/share/icons/hicolor/scalable/apps/aurion-logo.svg
 Name=@AURION_NAME@
 Website=@AURION_HOME_URL@
 UseOSReleaseVersion=true

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<!-- AURION OS symbol: an ogive arch (a stylised "A", a gateway) with a sun
+     rising on its threshold, "a new generation of computing".
+     Palette: electric-600 #1F5FD6, electric-500 #2F7BFF, electric-400 #5A97FF. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>AURION OS</title>
+  <defs>
+    <linearGradient id="aurion-arch" x1="56" y1="216" x2="200" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1F5FD6"/>
+      <stop offset="0.55" stop-color="#2F7BFF"/>
+      <stop offset="1" stop-color="#5A97FF"/>
+    </linearGradient>
+    <linearGradient id="aurion-sun" x1="0" y1="214" x2="0" y2="176" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2F7BFF"/>
+      <stop offset="1" stop-color="#8DB8FF"/>
+    </linearGradient>
+  </defs>
+  <path d="M56 214 C56 114 88 66 128 36 C168 66 200 114 200 214" fill="none" stroke="url(#aurion-arch)" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M90 214 A38 38 0 0 1 166 214 Z" fill="url(#aurion-sun)"/>
+</svg>

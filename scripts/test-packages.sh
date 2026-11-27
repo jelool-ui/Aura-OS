@@ -12,8 +12,10 @@
 #   1. aurion-base-files: install, reinstall base-files, reinstall itself,
 #      remove (Ubuntu files restored byte for byte), install + purge;
 #      python-apt (add-apt-repository, PPAs) must keep working
-#   2. aurion-settings: install, remove, purge
-#   3. aurion-desktop: dependency resolution (apt simulation, or a real
+#   2. aurion-branding + aurion-plasma-theme: default boot splash, icon,
+#      wallpaper, colour schemes; alternative handed back on removal
+#   3. aurion-settings: session and visual defaults, install and purge
+#   4. aurion-desktop: dependency resolution (apt simulation, or a real
 #      installation with --full), without any Kubuntu branding package
 #
 # Exit codes: 0 = all scenarios passed, 1 = a check failed, 2 = usage error.
@@ -174,17 +176,43 @@ apt_quiet purge -y aurion-base-files
 assert_ubuntu_restored
 check "aurion-base-files fully purged" test -z "$(dpkg-query -W -f='${Status}' aurion-base-files 2>/dev/null)"
 
-log_info "Scenario 2 — aurion-settings"
-apt_quiet install -y --no-install-recommends "$(deb aurion-settings)"
+log_info "Scenario 2 — aurion-branding and aurion-plasma-theme"
+plymouth_theme=/usr/share/plymouth/themes/aurion/aurion.plymouth
+apt_quiet install -y --no-install-recommends "$(deb aurion-branding)" "$(deb aurion-plasma-theme)"
+check "AURION boot splash is the default Plymouth theme" \
+    test "$(update-alternatives --query default.plymouth | sed -n 's/^Value: //p')" = "${plymouth_theme}"
+check "boot splash images present (watermark + 60 spinner frames)" \
+    test -s /usr/share/plymouth/themes/aurion/watermark.png -a "$(find /usr/share/plymouth/themes/aurion -name 'throbber-*.png' | wc -l)" -eq 60
+check "password dialog images resolve (encrypted disks)" \
+    test -e /usr/share/plymouth/themes/aurion/entry.png -a -e /usr/share/plymouth/themes/aurion/lock.png
+check "aurion-logo icon (os-release LOGO) installed" test -s /usr/share/icons/hicolor/scalable/apps/aurion-logo.svg
+check "wallpaper package has light and dark images" \
+    test -s /usr/share/wallpapers/Aurion/contents/images/3840x2160.png -a -s /usr/share/wallpapers/Aurion/contents/images_dark/3840x2160.png
+check "wallpaper metadata is valid JSON" python3 -c 'import json, sys; json.load(open(sys.argv[1]))' /usr/share/wallpapers/Aurion/metadata.json
+check "colour schemes installed" test -s /usr/share/color-schemes/AurionDark.colors -a -s /usr/share/color-schemes/AurionLight.colors
+apt_quiet purge -y aurion-branding aurion-plasma-theme
+check "boot splash alternative handed back on removal" \
+    sh -c "! update-alternatives --query default.plymouth 2>/dev/null | grep -q '${plymouth_theme}'"
+check "branding files removed" test ! -e /usr/share/wallpapers/Aurion -a ! -e /usr/share/color-schemes/AurionDark.colors
+
+log_info "Scenario 3 — aurion-settings"
+settings_debs=("$(deb aurion-settings)" "$(deb aurion-branding)" "$(deb aurion-plasma-theme)")
+apt_quiet install -y --no-install-recommends "${settings_debs[@]}"
 check "SDDM greeter on Wayland" grep -qx 'DisplayServer=wayland' /etc/sddm.conf.d/10-aurion-wayland.conf
 check "kwin_wayland available for the greeter" test -x /usr/bin/kwin_wayland
 check "About-this-System name" grep -qx "Name=${AURION_NAME}" /etc/xdg/kcm-about-distrorc
+check "About-this-System logo exists" test -s "$(sed -n 's/^LogoPath=//p' /etc/xdg/kcm-about-distrorc)"
 check "ksshaskpass environment is valid shell" sh -n /etc/xdg/plasma-workspace/env/aurion-ksshaskpass.sh
-apt_quiet purge -y aurion-settings
-check "settings removed by purge" test ! -e /etc/sddm.conf.d/10-aurion-wayland.conf -a ! -e /etc/xdg/kcm-about-distrorc
+check "kdeglobals selects AURION Dark" grep -qx 'ColorScheme=AurionDark' /etc/xdg/kdeglobals
+check "kdeglobals colour scheme is installed" test -s /usr/share/color-schemes/AurionDark.colors
+check "default UI font (Inter) installed" test -n "$(find /usr/share/fonts -iname 'Inter*' -print -quit)"
+check "default monospace font (JetBrains Mono) installed" test -n "$(find /usr/share/fonts -iname 'JetBrainsMono*' -print -quit)"
+apt_quiet purge -y aurion-settings aurion-branding aurion-plasma-theme
+check "settings removed by purge" \
+    test ! -e /etc/sddm.conf.d/10-aurion-wayland.conf -a ! -e /etc/xdg/kcm-about-distrorc -a ! -e /etc/xdg/kdeglobals
 
-log_info "Scenario 3 — aurion-desktop"
-desktop_debs=("$(deb aurion-desktop)" "$(deb aurion-base-files)" "$(deb aurion-settings)")
+log_info "Scenario 4 — aurion-desktop"
+desktop_debs=("$(deb aurion-desktop)" "$(deb aurion-base-files)" "${settings_debs[@]}")
 plan="$(mktemp)"
 if apt-get install -s -y "${desktop_debs[@]}" >"${plan}" 2>&1; then
     log_ok "aurion-desktop dependencies resolve on ${AURION_BASE_ID} ${AURION_BASE_VERSION} ($(grep -c '^Inst ' "${plan}") packages)"

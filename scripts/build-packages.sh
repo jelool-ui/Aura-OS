@@ -5,9 +5,11 @@
 #
 # Every directory <module>/<package>/ that contains debian/control is a
 # source package. Each one is copied to build/pkg/<package>/ together with
-# aurion.conf (the single source of truth it is generated from), built as a
-# binary package without root (dpkg-buildpackage -b, Rules-Requires-Root: no)
-# and checked with lintian. Resulting .deb files are collected in out/debs/.
+# the project's shared sources of truth (SHARED_INPUTS: aurion.conf at the
+# top, and a shared/ tree with the palette, the generators and the logo),
+# built as a binary package without root (dpkg-buildpackage -b,
+# Rules-Requires-Root: no) and checked with lintian. Resulting .deb files
+# are collected in out/debs/.
 #
 # Exit codes: 0 = all built and lintian-clean, 1 = build or lintian failure,
 #             2 = usage error.
@@ -18,6 +20,8 @@ set -Eeuo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 MODULES=(system desktop branding installer applications)
+# Copied into every staged package under shared/ (paths relative to the root).
+SHARED_INPUTS=(aurion.conf branding/palette branding/tools branding/logo)
 BUILD_DIR="${AURION_ROOT}/build/pkg"
 OUT_DIR="${AURION_ROOT}/out/debs"
 run_lintian=1
@@ -96,6 +100,10 @@ for entry in "${packages[@]}"; do
     rm -rf -- "${stage}"
     cp -a "${src}" "${stage}"
     cp "${AURION_ROOT}/aurion.conf" "${stage}/aurion.conf"
+    for input in "${SHARED_INPUTS[@]}"; do
+        mkdir -p "${stage}/shared/$(dirname "${input}")"
+        cp -a "${AURION_ROOT}/${input}" "${stage}/shared/${input}"
+    done
     find "${BUILD_DIR}" -maxdepth 1 -type f -name "${name}_*" -delete
 
     log_file="${BUILD_DIR}/${name}.build.log"

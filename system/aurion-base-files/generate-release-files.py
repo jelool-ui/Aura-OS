@@ -56,6 +56,8 @@ def render(conf: dict[str, str]) -> dict[str, str]:
         f'HOME_URL="{conf["AURION_HOME_URL"]}"',
         f'BUG_REPORT_URL="{conf["AURION_BUG_URL"]}"',
         f"UBUNTU_CODENAME={ubuntu_codename}",
+        # Icon name, installed in the hicolor theme by aurion-branding.
+        "LOGO=aurion-logo",
     ]) + "\n"
 
     lsb_release = "\n".join([

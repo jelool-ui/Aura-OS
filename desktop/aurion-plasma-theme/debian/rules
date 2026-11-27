@@ -1,0 +1,19 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Colour schemes generated from the palette staged in shared/ by
+# scripts/build-packages.sh.
+
+SHARED := shared/branding
+PKG := debian/aurion-plasma-theme
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	python3 $(SHARED)/tools/generate-themes.py --palette $(SHARED)/palette/aurion-colors.json --out build
+
+override_dh_auto_install:
+	install -D -m 0644 -t $(PKG)/usr/share/color-schemes build/AurionDark.colors build/AurionLight.colors
+
+override_dh_auto_clean:
+	rm -rf build

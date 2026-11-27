@@ -1,0 +1,23 @@
+Source: aurion-plasma-theme
+Section: kde
+Priority: optional
+Maintainer: AURION OS Project <noreply@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), python3:any
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/jelool-ui/Aura-OS
+Vcs-Browser: https://github.com/jelool-ui/Aura-OS
+Vcs-Git: https://github.com/jelool-ui/Aura-OS.git
+
+Package: aurion-plasma-theme
+Architecture: all
+Multi-Arch: foreign
+Depends: ${misc:Depends}
+Enhances: plasma-workspace
+Description: AURION OS colour schemes for KDE Plasma
+ The "AURION Dark" and "AURION Light" colour schemes (night blue,
+ electric blue, white and grey), selectable in System Settings >
+ Colours. Every text/background pair meets WCAG AA contrast.
+ .
+ Generated from the AURION OS palette. The Plasma desktop theme and
+ window decoration are added by later releases of this package.

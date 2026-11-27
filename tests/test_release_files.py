@@ -59,9 +59,10 @@ class TestReleaseFiles(unittest.TestCase):
         self.assertEqual(self.os_release["UBUNTU_CODENAME"], self.conf["AURION_BASE_CODENAME"])
         self.assertEqual(self.os_release["ID_LIKE"].split(), ["ubuntu", "debian"])
 
-    def test_no_logo_until_branding_exists(self) -> None:
-        # LOGO= must name an installed icon; none is shipped yet.
-        self.assertNotIn("LOGO", self.os_release)
+    def test_logo_names_the_icon_shipped_by_aurion_branding(self) -> None:
+        self.assertEqual(self.os_release["LOGO"], "aurion-logo")
+        rules = (ROOT / "branding" / "aurion-branding" / "debian" / "rules").read_text(encoding="utf-8")
+        self.assertIn("icons/hicolor/scalable/apps/aurion-logo.svg", rules)
 
     def test_lsb_release(self) -> None:
         lsb = parse_os_release(self.files["lsb-release"])

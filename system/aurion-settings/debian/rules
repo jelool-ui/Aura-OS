@@ -1,8 +1,10 @@
 #!/usr/bin/make -f
 # SPDX-License-Identifier: GPL-3.0-or-later
-# aurion.conf is copied next to debian/ by scripts/build-packages.sh.
+# aurion.conf and shared/ (palette, generators) are staged next to debian/
+# by scripts/build-packages.sh.
 
 AURION_CONF ?= aurion.conf
+SHARED := shared/branding
 PKG := debian/aurion-settings
 
 # Values read from the validated KEY="value" lines of aurion.conf.
@@ -17,11 +19,13 @@ override_dh_auto_build:
 	    -e 's|@AURION_HOME_URL@|$(call conf,AURION_HOME_URL)|' \
 	    files/kcm-about-distrorc.in > build/kcm-about-distrorc
 	! grep -q '@AURION_' build/kcm-about-distrorc
+	python3 $(SHARED)/tools/generate-themes.py --palette $(SHARED)/palette/aurion-colors.json --out build/themes
 
 override_dh_auto_install:
 	install -D -m 0644 -t $(PKG)/etc/sddm.conf.d files/sddm.conf.d/*.conf
 	install -D -m 0644 files/plasma-env/ksshaskpass.sh $(PKG)/etc/xdg/plasma-workspace/env/aurion-ksshaskpass.sh
 	install -D -m 0644 build/kcm-about-distrorc $(PKG)/etc/xdg/kcm-about-distrorc
+	install -D -m 0644 build/themes/kdeglobals $(PKG)/etc/xdg/kdeglobals
 
 override_dh_auto_clean:
 	rm -rf build

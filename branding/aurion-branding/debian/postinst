@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -e
+
+# Make the AURION OS splash the default boot theme. Priority 150 is above
+# Ubuntu's bgrt (110); the administrator can still choose another theme
+# with update-alternatives. The initramfs is regenerated through the
+# update-initramfs trigger (debian/aurion-branding.triggers).
+case "${1}" in
+    configure)
+        update-alternatives --install /usr/share/plymouth/themes/default.plymouth \
+            default.plymouth /usr/share/plymouth/themes/aurion/aurion.plymouth 150
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

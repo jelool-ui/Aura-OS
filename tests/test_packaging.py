@@ -9,7 +9,7 @@ import unittest
 from aurion_testlib import ROOT, load_conf, run_script
 
 MODULES = ["system", "desktop", "branding", "installer", "applications"]
-EXPECTED = {"aurion-base-files", "aurion-desktop", "aurion-settings"}
+EXPECTED = {"aurion-base-files", "aurion-branding", "aurion-desktop", "aurion-plasma-theme", "aurion-settings"}
 STANDARDS_VERSION = "4.7.4"  # debian-policy in resolute
 
 
@@ -85,6 +85,19 @@ class TestSourcePackages(unittest.TestCase):
         preinst = (self.packages["aurion-base-files"] / "preinst").read_text(encoding="utf-8")
         self.assertIn("--no-rename --add", preinst)
         self.assertNotIn("--rename --add", preinst.replace("--no-rename --add", ""))
+
+    def test_branding_plymouth_priority_beats_ubuntu_default(self) -> None:
+        # Ubuntu's default splash (bgrt) is registered with priority 110.
+        postinst = (self.packages["aurion-branding"] / "postinst").read_text(encoding="utf-8")
+        self.assertRegex(postinst, r"aurion\.plymouth 1[2-9]\d")
+        prerm = (self.packages["aurion-branding"] / "prerm").read_text(encoding="utf-8")
+        self.assertIn("--remove default.plymouth", prerm)
+
+    def test_generated_artwork_is_not_committed(self) -> None:
+        # PNG files are rendered at build time from the SVG sources.
+        committed = subprocess.run(["git", "ls-files", "*.png"], cwd=ROOT, capture_output=True, text=True,
+                                   check=True).stdout.split()
+        self.assertEqual([f for f in committed if f.startswith(("branding/", "desktop/"))], [])
 
     def test_settings_conflicts_with_kubuntu_settings(self) -> None:
         text = (self.packages["aurion-settings"] / "control").read_text(encoding="utf-8")

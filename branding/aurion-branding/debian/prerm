@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -e
+
+case "${1}" in
+    remove | deconfigure)
+        update-alternatives --remove default.plymouth \
+            /usr/share/plymouth/themes/aurion/aurion.plymouth
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0
