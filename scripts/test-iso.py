@@ -9,11 +9,14 @@ kernel -> casper -> systemd -> SDDM -> Plasma (live user, autologin).
 To get logs without changing the image, the test drives the GRUB menu like a
 user would: it presses Up (harmless before GRUB, and it stops GRUB's countdown
 on the first entry), then edits that entry to append "console=ttyS0" to the
-kernel command line, and boots it with Ctrl+X. The serial log is then
-checked for:
-  - "Reached target graphical.target" (systemd reached the graphical session)
-  - with --mode secureboot: "Secure boot enabled" (kernel message), which
-    proves that shim, GRUB and the kernel passed signature checks.
+kernel command line, and boots it with Ctrl+X. Then:
+  - the serial log must show the kernel, casper and the AURION OS login
+    banner; with --mode secureboot also "Secure boot enabled" (kernel
+    message), which proves that shim, GRUB and the kernel passed the
+    firmware's signature checks;
+  - the test logs in as the live user on the serial console and checks that
+    graphical.target and SDDM are active, that KWin (Wayland) and the Plasma
+    shell run for the live user and that the session type is "wayland".
 Screenshots are taken along the way (QMP screendump) for visual review.
 
 Exit codes: 0 = all checks passed, 1 = a check failed or timed out,
@@ -42,7 +45,6 @@ FIRMWARE = {
     "uefi": ("OVMF_CODE_4M.fd", "OVMF_VARS_4M.fd"),
     "secureboot": ("OVMF_CODE_4M.secboot.fd", "OVMF_VARS_4M.ms.fd"),
 }
-GRAPHICAL = re.compile(r"Reached target graphical\.target")
 # CSI sequences, OSC/DCS strings (terminated by BEL or ESC \), other ESC x.
 ANSI = re.compile(r"\x1b(\[[0-9;?=]*[A-Za-z]|\][^\x07\x1b]*(\x07|\x1b\\)|P[^\x1b]*\x1b\\|.)")
 LIVE_USER = "aurion"
@@ -50,6 +52,9 @@ LIVE_USER = "aurion"
 # user; prints one line that check_line() parses.
 GUEST_CHECK = (
     "echo AURION-CHECK"
+    " graphical=$(systemctl is-active graphical.target)"
+    " dm=$(systemctl is-active display-manager)"
+    " failed=$(systemctl --failed --no-legend --plain | awk '{print $1}' | paste -sd, -)"
     " kwin=$(pgrep -u aurion -c -x kwin_wayland)"
     " shell=$(pgrep -u aurion -c -x plasmashell)"
     " locker=$(pgrep -u aurion -c kscreenlocker)"
@@ -59,6 +64,7 @@ GUEST_CHECK = (
     " END"
 )
 CHECK_LINE = re.compile(r"^AURION-CHECK (.*) END\s*$", re.M)
+LOGIN_PROMPT = re.compile(r"^\S+ login:\s*$", re.M)
 SECURE_BOOT_ON = re.compile(r"Secure boot enabled")
 KERNEL_ARGS = " console=ttyS0,115200"
 # Lines between "setparams" (cursor start) and "linux" in GRUB's editor.
@@ -301,7 +307,10 @@ def main(argv: list[str] | None = None) -> int:
         qmp.screenshot(out / "02-grub-edit.png")
         qmp.key("ctrl-x")
         print(f"[{args.mode}] GRUB entry booted with{KERNEL_ARGS}", flush=True)
-        # 3. Wait for the graphical target in the serial log.
+        # 3. Wait for the login prompt on the serial console: the boot reached
+        #    the point where getty runs. (systemd stops printing its status
+        #    lines on a console once a getty takes it over, so "Reached target
+        #    graphical.target" cannot be awaited there; it is checked in step 5.)
         boot = time.monotonic()
         reached = False
         minute = 0
@@ -309,7 +318,7 @@ def main(argv: list[str] | None = None) -> int:
             if vm.poll() is not None:
                 print(f"[{args.mode}] QEMU exited unexpectedly", file=sys.stderr)
                 break
-            if GRAPHICAL.search(serial.text()):
+            if LOGIN_PROMPT.search(serial.text()):
                 reached = True
                 break
             elapsed = int((time.monotonic() - boot) // 60)
@@ -317,14 +326,15 @@ def main(argv: list[str] | None = None) -> int:
                 minute = elapsed
                 qmp.screenshot(out / f"10-boot-{minute:02d}min.png")
             time.sleep(5)
-        results["graphical.target reached"] = reached
+        results["boot reached the login prompt (serial console)"] = reached
         text = serial.text()
         results["kernel booted (Linux version on serial)"] = "Linux version" in text
         results["casper live boot"] = "casper" in text.lower()
+        results["AURION OS console banner (/etc/issue)"] = "AURION OS" in text
         if args.mode == "secureboot":
             results["Secure Boot enforced (kernel: Secure boot enabled)"] = bool(SECURE_BOOT_ON.search(text))
         if reached:
-            print(f"[{args.mode}] graphical.target after {int(time.monotonic() - boot)} s", flush=True)
+            print(f"[{args.mode}] login prompt after {int(time.monotonic() - boot)} s", flush=True)
             # 4. Let the live session start, then look at the screen.
             time.sleep(args.desktop_wait)
             qmp.screenshot(out / "20-desktop.png")
@@ -332,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
             #    and ask the system what is running.
             mark = serial.mark()
             serial.send("")
-            if serial.wait_for(re.compile(r"login:\s*$", re.M), 60, mark):
+            if serial.wait_for(LOGIN_PROMPT, 60, mark):
                 serial.send(LIVE_USER)
                 if serial.wait_for(re.compile(r"Password:\s*$", re.M), 10, mark):
                     serial.send("")
@@ -343,6 +353,10 @@ def main(argv: list[str] | None = None) -> int:
             check = parse_check(serial.text()[mark:]) or {}
             print(f"[{args.mode}] live system: {check}", flush=True)
             sessions = check.get("types", "")
+            results["graphical.target active"] = check.get("graphical") == "active"
+            results["display manager (SDDM) active"] = check.get("dm") == "active"
+            if check.get("failed"):
+                print(f"[{args.mode}] note: failed units: {check['failed']}", flush=True)
             results["live system is AURION OS (os-release ID=aurion)"] = check.get("os") == "aurion"
             results["KWin Wayland compositor running for the live user"] = check.get("kwin", "0") not in ("", "0")
             results["Plasma shell running for the live user"] = check.get("shell", "0") not in ("", "0")

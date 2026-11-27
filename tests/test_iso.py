@@ -112,8 +112,27 @@ class TestQemuHelpers(unittest.TestCase):
         self.assertEqual(zlib.decompress(idat), b"\x00" + bytes([255, 0, 0, 0, 0, 255]))
 
     def test_serial_markers(self) -> None:
-        self.assertTrue(tool.GRAPHICAL.search("[  OK  ] Reached target graphical.target - Graphical Interface."))
         self.assertTrue(tool.SECURE_BOOT_ON.search("[    0.000000] secureboot: Secure boot enabled"))
+        # Real systemd/agetty output: OSC 3008 and DCS sequences around the banner.
+        raw = ("\x1b]3008;start=1;user=root\x1b\\AURION OS 0.1.0 aurion ttyS0\x1bP+q6E616D65\x1b\\"
+               "\r\n\r\naurion login: ")
+        text = tool.strip_ansi(raw)
+        self.assertIn("AURION OS 0.1.0 aurion ttyS0", text)
+        self.assertTrue(tool.LOGIN_PROMPT.search(text))
+        coloured = "[\x1b[0;32m  OK  \x1b[0m] Reached target \x1b[0;1;39mgetty.target\x1b[0m - Login Prompts."
+        self.assertEqual(tool.strip_ansi(coloured), "[  OK  ] Reached target getty.target - Login Prompts.")
+
+    def test_parse_guest_check(self) -> None:
+        output = ("$ echo AURION-CHECK graphical=$(...) END\r\n"
+                  "AURION-CHECK graphical=active dm=active failed= kwin=1 shell=1 locker=0 os=aurion "
+                  "types=3:aurion:wayland,c1:tty END\r\n")
+        check = tool.parse_check(output)
+        self.assertEqual(check["graphical"], "active")
+        self.assertEqual(check["os"], "aurion")
+        self.assertEqual(check["types"], "3:aurion:wayland,c1:tty")
+        self.assertIsNone(tool.parse_check("no check line here"))
+        self.assertIn("graphical.target", tool.GUEST_CHECK)
+        self.assertIn("kwin_wayland", tool.GUEST_CHECK)
 
     def test_secure_boot_firmware_has_microsoft_keys(self) -> None:
         code, variables = tool.FIRMWARE["secureboot"]
