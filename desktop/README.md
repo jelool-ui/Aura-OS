@@ -13,7 +13,7 @@ de surcouche simulée :
 | Couleurs clair/sombre | Schémas `.colors` générés depuis `branding/palette/aurion-colors.json` | `aurion-plasma-theme` |
 | Thème Plasma (panneaux, popups, coins arrondis) | `plasma/desktoptheme/aurion` (SVG) | `aurion-plasma-theme` |
 | Décorations de fenêtres | Aurorae (SVG) ou paramètres Breeze | `aurion-plasma-theme` |
-| Widgets propres | Plasmoïdes QML (Plasma 5 / Qt 5) | à définir |
+| Widgets propres | Plasmoïdes QML (Plasma 6 / Qt 6) | à définir |
 | Écran de connexion | Thème SDDM QML | `aurion-sddm-theme` |
 | Écran de démarrage de session | Splash KSplash QML | `aurion-look-and-feel` |
 
@@ -26,6 +26,7 @@ de surcouche simulée :
 
 ## Outils
 
-Profil `desktop` de `scripts/check-deps.sh` (CMake, ECM, Qt 5, KF5 Plasma,
-`kpackagetool5`, `qmllint`). La cible Plasma 5 vs 6 dépend de la décision R1
-(voir `docs/DEPENDENCIES.md`).
+Profil `desktop` de `scripts/check-deps.sh` : CMake, ECM, Qt 6.10, KF 6.24,
+`libplasma-dev` 6.6, `kpackagetool6`, outils QML Qt 6 (`/usr/lib/qt6/bin/qmllint`,
+`qmltestrunner`). Session par défaut : Wayland. Spécification détaillée :
+`docs/TECHNICAL_PLAN.md` §2.

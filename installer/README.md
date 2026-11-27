@@ -5,7 +5,7 @@
 ## Rôle
 
 Fournir l'installateur graphique de la session live d'AURION OS avec
-**Calamares 3.3.5** (paquet noble), sous réserve de validation en phase 2.
+**Calamares 3.3.14** (paquet resolute).
 
 | Paquet prévu | Contenu |
 |---|---|
@@ -13,10 +13,11 @@ Fournir l'installateur graphique de la session live d'AURION OS avec
 
 ## Base de départ
 
-La configuration de Kubuntu 24.04 (`calamares-settings-kubuntu`,
-`calamares-settings-ubuntu-common`, version 24.04.40 dans noble) gère déjà
-l'intégration avec `casper` ; elle servira de référence plutôt que d'être
-réécrite de zéro (licence GPL-3+ à respecter).
+Le paquet `aurion-calamares-settings` suit le modèle de Kubuntu 26.04 :
+`Depends: calamares-settings-ubuntu-common` (26.04.12, qui gère l'intégration
+avec `casper`) et `Provides/Conflicts: calamares-settings-ubuntu-flavor`. La
+configuration de `calamares-settings-kubuntu` sert de référence plutôt que
+d'être réécrite de zéro (licence GPL-3+ à respecter).
 
 ## Interfaces
 

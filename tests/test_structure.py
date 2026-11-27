@@ -8,7 +8,7 @@ from aurion_testlib import ROOT, SCRIPTS
 
 MODULE_DIRS = ["system", "desktop", "branding", "installer", "applications", "scripts", "tests", "docs"]
 ROOT_FILES = ["README.md", "CHANGELOG.md", "LICENSE", "ARCHITECTURE.md", "aurion.conf", ".editorconfig", ".gitignore"]
-DOCS = ["CODING_CONVENTIONS.md", "DEPENDENCIES.md", "BUILD.md"]
+DOCS = ["CODING_CONVENTIONS.md", "DEPENDENCIES.md", "BUILD.md", "TECHNICAL_PLAN.md"]
 
 
 class TestLayout(unittest.TestCase):

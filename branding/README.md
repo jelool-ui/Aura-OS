@@ -21,7 +21,7 @@
 Chaque paire texte/fond déclarée dans `contrast-pairs` est vérifiée par
 `tests/test_branding.py` : ratio ≥ 4.5:1 (WCAG 2.x niveau AA) dans les deux
 thèmes. Polices : Inter (interface) et JetBrains Mono (monospace), sous licence
-OFL et disponibles dans les dépôts noble (`fonts-inter`,
+OFL et disponibles dans les dépôts resolute (`fonts-inter`,
 `fonts-jetbrains-mono`).
 
 ## Interfaces

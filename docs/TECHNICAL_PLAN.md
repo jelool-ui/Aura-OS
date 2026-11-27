@@ -1,0 +1,204 @@
+# Plan technique — phase 2
+
+Ce document est le plan technique d'AURION OS sur **Ubuntu 26.04 LTS
+« resolute »** (décision validée le 27/11/2026). Il définit les composants, les
+dépendances, les interfaces, les étapes de compilation, les tests, les risques
+et le découpage des phases suivantes.
+
+Toutes les versions citées ont été relevées dans l'archive officielle
+(`archive.ubuntu.com`, suites `resolute` et `resolute-updates`, 27/11/2026).
+Les affirmations marquées **[vérifié]** ont été testées dans un rootfs 26.04
+construit avec `debootstrap` pendant cette phase.
+
+## 1. Pile de base
+
+| Composant | Paquet | Version resolute |
+|---|---|---|
+| Noyau | `linux-generic` | 7.0.0 |
+| Bureau | `plasma-desktop`, `plasma-workspace` | 6.6.7 |
+| Compositeur | `kwin-wayland` | 6.6.7 |
+| Toolkit | `qt6-base-dev`, `qt6-declarative-dev` | 6.10.2 |
+| Frameworks | `libkirigami-dev`, `libkf6*-dev`, `extra-cmake-modules` | 6.24.0 |
+| Bibliothèque Plasma | `libplasma-dev` | 6.6.7 |
+| Gestionnaire de connexion | `sddm` | 0.21.0 (git 2025-05-02) |
+| Installateur | `calamares` | 3.3.14 |
+| Session live | `casper` | 26.04.2 |
+| Démarrage | `grub-efi-amd64-signed` 2.14, `shim-signed` 15.8 | — |
+| Splash | `plymouth` | 24.004.60 |
+| Python / CMake / GCC | `python3` 3.14.3, `cmake` 4.2.3, `g++` 15.2 | — |
+
+## 2. Composants système
+
+Chaque composant est un **paquet source Debian** dans le dossier de son
+module : `<module>/<paquet>/debian/`. Tous sont `Architecture: all` (aucun code
+compilé), sauf les futures applications C++.
+
+### 2.1 Paquets
+
+| Paquet | Module | Contenu installé | Mécanisme |
+|---|---|---|---|
+| `aurion-base-files` | `system/` | `/usr/lib/os-release`, `/etc/lsb-release`, `/etc/issue`, `/etc/issue.net` générés depuis `aurion.conf` | `dpkg-divert --rename` des fichiers de `base-files` (preinst), retrait de la diversion à la désinstallation (postrm) |
+| `aurion-archive-keyring` | `system/` | `/usr/share/keyrings/aurion-archive-keyring.gpg`, `/etc/apt/sources.list.d/aurion.sources` (deb822, `Signed-By`) | fichiers simples |
+| `aurion-settings` | `system/` | `/etc/xdg/kdeglobals`, `kwinrc`, `plasmarc`, `ksplashrc`, `kcminputrc`… : look-and-feel, schéma de couleurs, polices Inter / JetBrains Mono | valeurs par défaut KConfig (l'utilisateur garde la main) |
+| `aurion-branding` | `branding/` | `/usr/share/aurion/branding/` (logos SVG/PNG), fonds d'écran `/usr/share/wallpapers/Aurion*/` (format KPackage), thème Plymouth `/usr/share/plymouth/themes/aurion/` | `update-alternatives default.plymouth` (postinst) |
+| `aurion-plasma-theme` | `desktop/` | schémas `/usr/share/color-schemes/AurionDark.colors` et `AurionLight.colors` (générés), thème Plasma `/usr/share/plasma/desktoptheme/aurion/`, décoration de fenêtres | KPackage, Aurorae ou réglages Breeze (cf. R6) |
+| `aurion-look-and-feel` | `desktop/` | `/usr/share/plasma/look-and-feel/org.aurion.desktop/` : `metadata.json`, script de mise en page (panneau bas flottant, tâches centrées, lanceur), splash QML | KPackage `Plasma/LookAndFeel` |
+| `aurion-sddm-theme` | `desktop/` | `/usr/share/sddm/themes/aurion/` (QML Qt 6, `QtVersion=6`), `/etc/sddm.conf.d/10-aurion.conf` | thème SDDM |
+| `aurion-calamares-settings` | `installer/` | `/etc/calamares/` (séquence, modules), `/usr/share/calamares/branding/aurion/` | `Provides/Conflicts: calamares-settings-ubuntu-flavor`, `Depends: calamares-settings-ubuntu-common` (même modèle que Kubuntu) |
+| `aurion-desktop` | `system/` | aucun fichier : méta-paquet | `Depends:` liste Plasma choisie + tous les `aurion-*` |
+
+### 2.2 Le méta-paquet `aurion-desktop` ne dépend pas de `kubuntu-desktop`
+
+**[vérifié]** `kubuntu-desktop` 1.496 exige `kubuntu-settings-desktop`,
+`kubuntu-wallpapers`, `plymouth-theme-kubuntu-logo`,
+`plymouth-theme-kubuntu-text`, `kubuntu-notification-helper` et `fonts-ubuntu`.
+Ces paquets imposent l'identité Kubuntu.
+
+En revanche, un ensemble choisi à la main (`plasma-desktop`, `plasma-workspace`,
+`plasma-session-wayland`, `kwin-wayland`, `sddm`, `calamares`,
+`calamares-settings-ubuntu-common`, `casper`) se résout sans aucun paquet de
+marque Kubuntu (757 paquets en simulation).
+
+`aurion-desktop` reprend donc la liste `Depends`/`Recommends` de
+`kubuntu-desktop`, moins les paquets `kubuntu-*`, plus les paquets `aurion-*`.
+Un test CI signale toute divergence quand Kubuntu modifie sa liste (cf. §6).
+
+### 2.3 Applications
+
+Plasma 6 fournit `plasma-welcome` 6.6.7, qui accepte des pages propres à la
+distribution. AURION **personnalise `plasma-welcome`** (paquet
+`aurion-welcome-pages`, QML) au lieu d'écrire une nouvelle application. Le
+module `applications/` n'accueillera une application originale que pour un
+besoin que KDE ne couvre pas.
+
+## 3. Dépendances
+
+### 3.1 Graphe des paquets
+
+```
+aurion-desktop (méta)
+ ├── plasma-desktop, plasma-workspace, kwin-wayland, sddm, … (liste choisie)
+ ├── aurion-settings ──► aurion-look-and-feel ──► aurion-plasma-theme ──► aurion-branding
+ │                  └──► fonts-inter, fonts-jetbrains-mono
+ ├── aurion-sddm-theme ──► sddm, aurion-branding
+ ├── aurion-base-files
+ └── aurion-archive-keyring
+ISO uniquement : casper, calamares, aurion-calamares-settings, linux-generic,
+                 grub-efi-amd64-signed, shim-signed
+```
+
+### 3.2 Dépendances de construction
+
+| Usage | Paquets (profil `check-deps.sh`) |
+|---|---|
+| Tous les paquets | `debhelper` 13.31 (`debhelper-compat (= 13)`), `dpkg-dev`, `devscripts`, `lintian`, `fakeroot` (profil `packaging`) |
+| Ressources générées | `python3` 3.14 (bibliothèque standard uniquement) |
+| QML / C++ | Qt 6.10, KF 6.24, `libplasma-dev`, `extra-cmake-modules`, `kpackagetool6`, `clang-format` (profil `desktop`) |
+| ISO | `debootstrap` ≥ 1.0.142, `squashfs-tools`, `xorriso`, `grub2-common`, `grub-pc-bin`, `grub-efi-amd64-bin`, `grub-efi-amd64-signed`, `shim-signed`, `mtools`, `dosfstools` (profil `iso`) |
+| Tests en VM | `qemu-system-x86`, `qemu-utils`, `ovmf` (profil `vm`) |
+
+**[vérifié]** les 40 paquets des manifestes existent dans resolute
+(`./scripts/check-deps.sh --profile all --available`, aussi exécuté par la CI).
+
+## 4. Interfaces entre modules
+
+| Interface | Format | Producteur → consommateurs | Règle de compatibilité |
+|---|---|---|---|
+| `aurion.conf` | `AURION_KEY="value"` validé | racine → scripts, `aurion-base-files`, Calamares, tests | ajout de clés libre ; renommage = changement majeur |
+| Palette | `branding/palette/aurion-colors.json`, champ `version` | `branding/` → générateur | rupture = `version` + 1, générateur refuse une version inconnue |
+| Générateur de thèmes | `python3 branding/tools/generate.py --out DIR` ; sortie déterministe | `branding/` → `desktop/`, `installer/`, Plymouth | fichiers de référence (*golden files*) testés |
+| Ressources installées | `/usr/share/aurion/branding/{logo,wallpapers}/…` | `aurion-branding` → SDDM, Calamares, Plymouth, look-and-feel | chemins documentés dans `branding/README.md`, jamais lus dans le dépôt source |
+| Réglages KDE | clés KConfig dans `/etc/xdg/*rc` | `aurion-settings` → session Plasma | identifiant du look-and-feel `org.aurion.desktop` stable |
+| Dépôt APT | `deb822`, signature GPG, suite `resolute`, composant `main` | CI → systèmes installés | clé publique livrée par `aurion-archive-keyring` |
+| Paquets → ISO | `out/debs/*.deb` + index `apt-ftparchive` | `build-packages.sh` → `build-iso.sh` | le build ISO n'utilise que ce dépôt local et l'archive Ubuntu |
+| Live → installateur | `casper/filesystem.manifest-remove` | `build-iso.sh` → Calamares (`packages` module) | liste générée, testée |
+
+## 5. Étapes de compilation
+
+### 5.1 Hôte de build
+
+- **Ubuntu 26.04** natif, ou conteneur `ubuntu:26.04` privilégié (montages
+  `proc`/`sys`/`dev` et périphériques loop requis pour l'ISO).
+- **[vérifié]** le `debootstrap` d'Ubuntu 24.04 (1.0.134) ne connaît pas
+  `resolute`. Il fonctionne seulement avec le script `gutsy` passé
+  explicitement : l'hôte de référence est donc 26.04.
+- 30 Gio de disque libre, 4 Gio de RAM.
+
+### 5.2 Chaîne
+
+| # | Étape | Commande prévue | Sortie |
+|---|---|---|---|
+| 1 | Génération des ressources | `python3 branding/tools/generate.py --out build/generated` | `.colors`, SVG recolorés, `theme.qml` de tokens |
+| 2 | Paquets | `scripts/build-packages.sh` : `dpkg-buildpackage -us -uc -b` puis `lintian` pour chaque paquet source | `out/debs/*.deb` |
+| 3 | Dépôt local | `apt-ftparchive` (signature GPG en CI uniquement) | `out/repo/` |
+| 4 | Rootfs | `debootstrap resolute` ; chroot : `apt install aurion-desktop linux-generic casper calamares aurion-calamares-settings` ; configuration de la locale, `casper.conf`, nettoyage (`apt clean`, `machine-id` vide) | `build/chroot/` |
+| 5 | Image live | `mksquashfs` (zstd), `filesystem.manifest`, `filesystem.manifest-remove`, `filesystem.size`, noyau et initrd dans `casper/` | `build/iso/casper/` |
+| 6 | Démarrage | BIOS : `grub-mkstandalone -O i386-pc` (El Torito) ; UEFI : `shimx64.efi.signed` → `EFI/BOOT/BOOTX64.EFI`, `grubx64.efi.signed`, configuration dans `EFI/ubuntu/grub.cfg` (préfixe intégré au GRUB signé) ; `efi.img` via `mkfs.vfat` + `mcopy` | `build/iso/{boot,EFI}` |
+| 7 | ISO | `xorriso -as mkisofs` hybride MBR + GPT/EFI ; `SHA256SUMS` | `out/aurion-<version>-amd64.iso` |
+
+`scripts/build-iso.sh` enchaîne les étapes 4 à 7 et est idempotent. Les
+versions des paquets installés sont enregistrées (`filesystem.manifest`) pour
+la traçabilité. Pour la reproductibilité : `SOURCE_DATE_EPOCH` fixé, et
+possibilité de figer l'archive à une date avec `snapshot.ubuntu.com`.
+
+### 5.3 Outil de construction de l'ISO (décision D5)
+
+| Option | Avantages | Inconvénients |
+|---|---|---|
+| **A. Script maison** `debootstrap` + `casper` + `xorriso` (recommandée) | transparent, chaque étape testable, aucune dépendance à l'infrastructure Launchpad, déjà validé en partie (rootfs 26.04 construit) | plus de code à maintenir |
+| B. `livecd-rootfs` 26.04.37 (outil officiel Ubuntu) | même chaîne que les images officielles | pensé pour Launchpad (*seeds*, `germinate`), configuration lourde à adapter |
+| C. `live-build` 3.0~a57 (version Ubuntu) | outil connu | version Ubuntu très ancienne et dédiée à `livecd-rootfs` |
+
+## 6. Tests
+
+| Niveau | Outil | Ce qui est vérifié | Quand |
+|---|---|---|---|
+| Dépôt | `unittest`, ShellCheck, yamllint, actionlint | scripts, configuration, palette, workflows | chaque push ✅ |
+| Manifestes | `check-deps.sh --available` dans `ubuntu:26.04` | tous les paquets existent dans resolute | chaque push ✅ |
+| Générateur | `unittest` + fichiers de référence | sortie déterministe, format `.colors` valide, contraste WCAG AA | chaque push |
+| Paquets | `lintian` | politique Debian, aucune erreur E/W non justifiée | chaque push |
+| Installation des paquets | conteneur `ubuntu:26.04` propre | installation, réinstallation de `base-files` (diversion conservée), mise à jour, suppression (fichiers Ubuntu restaurés), purge | chaque push |
+| Dérive Kubuntu | script qui compare `kubuntu-desktop` et `aurion-desktop` | nouveaux paquets Kubuntu signalés | hebdomadaire |
+| QML | `/usr/lib/qt6/bin/qmllint`, `qmltestrunner` avec `QT_QPA_PLATFORM=offscreen` | syntaxe, imports, composants | chaque push |
+| KPackage | `kpackagetool6 --install` dans un préfixe temporaire | métadonnées du look-and-feel, du thème et des fonds d'écran | chaque push |
+| ISO (structure) | `xorriso -indev … -report_el_torito`, `unsquashfs -l` | entrées BIOS/UEFI, fichiers `casper/`, manifestes, sommes SHA-256 | build ISO |
+| Démarrage | QEMU : BIOS, OVMF UEFI, OVMF Secure Boot ; console série | session live atteint `graphical.target` ; SDDM et Plasma démarrent | nocturne + release |
+| Installation | Calamares dans QEMU | installation disque entier (avec et sans LUKS), premier démarrage | release (manuel au départ, cf. R7) |
+
+## 7. Risques
+
+| # | Risque | Impact | Mesure |
+|---|---|---|---|
+| R1 | Les paquets KDE sont dans *universe* : support de l'équipe Kubuntu sur 3 ans (jusqu'en avril 2029), pas de suivi de sécurité Canonical standard | Moyen | Suivre les mises à jour de Kubuntu, documenter la durée de support |
+| R2 | Plasma 6 sous Wayland par défaut : `kubuntu-desktop` n'installe que `plasma-session-wayland` ; `kwin-x11` 6.6.4 existe à part | Moyen | **Wayland uniquement par défaut** ; pilotes NVIDIA récents via `ubuntu-drivers` ; X11 non installé (décision à confirmer) |
+| R3 | Liste du méta-paquet à maintenir à la main (cf. §2.2) | Moyen | Test de dérive hebdomadaire |
+| R4 | Diversion de fichiers de `base-files` (`os-release`) | Moyen | Tests d'installation, mise à jour et suppression dans un conteneur ; `ID_LIKE="ubuntu debian"` et `UBUNTU_CODENAME=resolute` conservés pour la compatibilité des outils et PPA |
+| R5 | Secure Boot : seuls le shim, le GRUB et le noyau signés par Canonical démarrent ; le GRUB signé lit sa configuration dans `/EFI/ubuntu/` | Moyen | Paquets signés non modifiés ; test OVMF Secure Boot |
+| R6 | Coins arrondis : la décoration Breeze/Aurorae arrondit la barre de titre ; l'arrondi du bas des fenêtres n'est pas garanti par les outils standard | Moyen | Prototype en phase 5 ; à défaut, effet KWin C++ dédié (charge à évaluer) |
+| R7 | Pas de mode d'installation sans surveillance officiel dans Calamares | Moyen | Liste de vérification manuelle pour chaque release, automatisation (QEMU + QMP ou openQA) à étudier |
+| R8 | Firefox est fourni en snap par Ubuntu (`snapd` dans l'ISO) | Faible | Décision D8 (§9) |
+| R9 | `/usr/bin/qmllint` appartient à `qtchooser` (outils Qt 5) | Faible | Appeler `/usr/lib/qt6/bin/qmllint` explicitement |
+| R10 | Clé GPG du dépôt : création, conservation, rotation | Élevé (sécurité) | Générée hors ligne par le mainteneur, sous-clé de signature dans les *secrets* GitHub, jamais dans le dépôt |
+| R11 | Marques : pas de présentation comme « Ubuntu » ou « Kubuntu », pas de ressemblance trompeuse avec Windows | Moyen (juridique) | Branding original, mention « basé sur Ubuntu » uniquement |
+| R12 | Builds d'ISO en CI : runner sans 26.04 natif, ~14 Gio de disque, root nécessaire | Moyen | `docker run --privileged ubuntu:26.04`, nettoyage du runner, ou runner auto-hébergé |
+
+## 8. Découpage des phases suivantes
+
+| Phase | Contenu | Critères d'acceptation |
+|---|---|---|
+| **3 — Infrastructure de paquets** | `scripts/build-packages.sh`, `aurion-base-files`, `aurion-desktop` (méta), tests d'installation en conteneur, `lintian` en CI | les paquets s'installent, se mettent à jour et se suppriment proprement dans `ubuntu:26.04` ; `os-release` affiche AURION OS et la suppression restaure Ubuntu ; CI verte |
+| 4 — Identité | générateur de thèmes, `aurion-branding` (logo, fonds d'écran, Plymouth), `aurion-plasma-theme` (couleurs), `aurion-settings` | schémas de couleurs générés et valides, contraste AA, installation testée |
+| 5 — Bureau | `aurion-look-and-feel` (panneau, lanceur, splash), thème Plasma, décoration, `aurion-sddm-theme` | `qmllint`, `qmltestrunner` et `kpackagetool6` passent ; captures dans une session Plasma de test |
+| 6 — ISO | `scripts/build-iso.sh`, dépôt local, tests de structure et de démarrage QEMU BIOS / UEFI / Secure Boot | l'ISO démarre en session live Plasma dans les trois modes |
+| 7 — Installateur | `aurion-calamares-settings` (séquence, branding, diaporama), `filesystem.manifest-remove` | installation complète en VM, premier démarrage sans paquets live |
+| 8 — Publication | `aurion-archive-keyring`, dépôt APT signé publié par la CI, pages `plasma-welcome`, ISO 0.1.0 et `SHA256SUMS` en GitHub Release | mise à jour APT d'un système installé depuis le dépôt AURION |
+
+## 9. Décisions à valider
+
+| # | Question | Recommandation |
+|---|---|---|
+| D5 | Outil de construction de l'ISO | **A. Script maison** `debootstrap` + `casper` + `xorriso` |
+| D8 | Snap / Firefox | Garder le comportement d'Ubuntu (Firefox en snap) pour la 0.1.0, réévaluer ensuite |
+| D9 | Session X11 | Wayland uniquement par défaut |
+| D10 | Application d'accueil | Personnaliser `plasma-welcome` plutôt que développer une application |
+| D11 | Clé GPG du dépôt (phase 8) | Créée par le mainteneur du projet, jamais générée ni stockée par la CI |

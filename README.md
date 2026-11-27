@@ -2,17 +2,17 @@
 
 > **A new generation of computing.**
 
-AURION OS est une distribution Linux de bureau basée sur **Ubuntu 24.04 LTS** et
+AURION OS est une distribution Linux de bureau basée sur **Ubuntu 26.04 LTS** et
 **KDE Plasma**, avec une identité visuelle et des composants propres (Qt/QML),
 pensée pour offrir une expérience moderne, fluide et professionnelle sur les
 ordinateurs de bureau et portables.
 
 | | |
 |---|---|
-| **Statut** | Phase 1 — initialisation du dépôt (aucune image ISO n'est encore produite) |
+| **Statut** | Phase 2 — plan technique (aucune image ISO n'est encore produite) |
 | **Version** | 0.1.0 (développement) — nom de code `lumen` |
-| **Base** | Ubuntu 24.04 LTS « noble », amd64 |
-| **Bureau** | KDE Plasma 5.27 / Qt 5.15 (paquets Kubuntu 24.04) |
+| **Base** | Ubuntu 26.04 LTS « resolute », amd64 |
+| **Bureau** | KDE Plasma 6.6 / Qt 6.10 / KF 6.24 (paquets Ubuntu 26.04), session Wayland |
 | **Licence** | GPL-3.0-or-later (code) — voir [LICENSE](LICENSE) |
 
 > ⚠️ Le projet est à son tout début : ce dépôt contient l'architecture, les
@@ -44,7 +44,8 @@ et son état d'avancement.
 
 ## Démarrage rapide
 
-Prérequis : un hôte **Ubuntu 24.04** (ou dérivé) amd64.
+Prérequis : un hôte **Ubuntu 26.04** amd64 (un autre hôte Debian/Ubuntu suffit
+pour les vérifications, avec un avertissement).
 
 ```bash
 git clone https://github.com/jelool-ui/Aura-OS.git
@@ -80,8 +81,9 @@ de dépendances.
 ## Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — composants, interfaces entre modules, chaîne de build
+- [docs/TECHNICAL_PLAN.md](docs/TECHNICAL_PLAN.md) — plan technique : paquets, build, tests, risques, phases
 - [docs/CODING_CONVENTIONS.md](docs/CODING_CONVENTIONS.md) — conventions de code et de contribution
-- [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) — dépendances, risques et prochaines étapes
+- [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) — dépendances (versions resolute) et licences
 - [docs/BUILD.md](docs/BUILD.md) — commandes d'installation, de vérification et de test
 - [CHANGELOG.md](CHANGELOG.md) — historique des versions
 

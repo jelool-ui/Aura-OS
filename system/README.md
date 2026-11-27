@@ -4,15 +4,15 @@
 
 ## Rôle
 
-Transformer une installation Ubuntu 24.04 + Kubuntu en AURION OS au niveau du
+Transformer une installation Ubuntu 26.04 + Plasma 6 en AURION OS au niveau du
 système, uniquement par des paquets `.deb` :
 
 | Paquet prévu | Contenu |
 |---|---|
-| `aurion-base-files` | `/etc/os-release` (via `/usr/lib/os-release`), `lsb-release`, `issue`, généré depuis `aurion.conf` (`ID=aurion`, `ID_LIKE="ubuntu debian"`, `UBUNTU_CODENAME=noble`) |
+| `aurion-base-files` | `/etc/os-release` (via `/usr/lib/os-release`), `lsb-release`, `issue`, généré depuis `aurion.conf` (`ID=aurion`, `ID_LIKE="ubuntu debian"`, `UBUNTU_CODENAME=resolute`), par `dpkg-divert` |
 | `aurion-archive-keyring` | Clé publique GPG du dépôt APT AURION et fichier `deb822` `/etc/apt/sources.list.d/aurion.sources` |
 | `aurion-settings` | Réglages KDE par défaut (`/etc/xdg/*rc`), `/etc/skel`, sélection du look-and-feel AURION |
-| `aurion-desktop` | Méta-paquet : `kubuntu-desktop` + tous les paquets `aurion-*` |
+| `aurion-desktop` | Méta-paquet : liste Plasma choisie (reprise de `kubuntu-desktop` **sans** ses paquets de marque Kubuntu) + tous les paquets `aurion-*` |
 
 ## Interfaces
 

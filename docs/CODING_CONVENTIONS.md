@@ -36,15 +36,18 @@ automatisables ; les autres sont vérifiées en revue.
 
 ## 3. Python
 
-- Python ≥ 3.12 (version de noble). Bibliothèque standard privilégiée ; toute
-  dépendance doit exister en paquet Debian (`python3-*`).
+- Python 3.14 (version de resolute), code compatible ≥ 3.12. Bibliothèque
+  standard privilégiée ; toute dépendance doit exister en paquet Debian
+  (`python3-*`).
 - PEP 8, annotations de type, `from __future__ import annotations`.
 - Tests avec `unittest` dans `tests/test_*.py`.
-- Outils prévus (phase 2) : `ruff` (lint + format).
+- `ruff` n'est pas empaqueté dans resolute : pas d'outil pip imposé ; les
+  scripts Python sont vérifiés par `python3 -m py_compile` et leurs tests.
 
 ## 4. C++ / Qt
 
-- C++17 minimum (Qt 5.15), CMake ≥ 3.28 avec `extra-cmake-modules` (ECM).
+- C++20 (Qt 6.10, KF 6.24), CMake ≥ 3.28 (4.2 dans resolute) avec
+  `extra-cmake-modules` (ECM).
 - Style KDE Frameworks : classes `PascalCase`, méthodes et variables
   `camelCase`, membres `m_name`, 4 espaces, accolades de fonction sur une
   nouvelle ligne. Un fichier `.clang-format` sera ajouté avec le premier code
@@ -60,7 +63,9 @@ automatisables ; les autres sont vérifiées en revue.
   assignées, ancres/layout, gestionnaires, objets enfants, fonctions.
 - Aucune couleur, rayon ou police codés en dur : tout provient des tokens de la
   palette (via `Kirigami.Theme` / `PlasmaCore.Theme` ou un singleton généré).
-- Doit passer `qmllint` ; composants testés avec `qmltestrunner`.
+- Doit passer `/usr/lib/qt6/bin/qmllint` (chemin explicite : `/usr/bin/qmllint`
+  appartient à `qtchooser`, outils Qt 5) ; composants testés avec
+  `/usr/lib/qt6/bin/qmltestrunner` (`QT_QPA_PLATFORM=offscreen` en CI).
 
 ## 6. Paquets Debian
 

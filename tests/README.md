@@ -1,6 +1,6 @@
 # tests/ — suite de tests
 
-**État : ✅ opérationnelle.** Python ≥ 3.12, bibliothèque standard uniquement.
+**État : ✅ opérationnelle.** Python ≥ 3.12 (3.14 sur l'hôte de référence), bibliothèque standard uniquement.
 
 Lancer la suite :
 
