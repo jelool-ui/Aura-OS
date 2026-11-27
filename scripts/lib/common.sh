@@ -50,10 +50,10 @@ aurion_load_config() {
     source "${conf}"
 }
 
-# Return 0 if the given command is available (also searches the Qt 5 tool
-# directory, which Ubuntu does not put on PATH).
+# Return 0 if the given command is available. Also searches the Qt tool
+# directories, which Ubuntu does not put on PATH (qmllint, qmltestrunner…).
 have_command() {
-    command -v "$1" >/dev/null 2>&1 || [[ -x "/usr/lib/qt5/bin/$1" ]]
+    command -v "$1" >/dev/null 2>&1 || [[ -x "/usr/lib/qt6/bin/$1" || -x "/usr/lib/qt5/bin/$1" ]]
 }
 
 # Return 0 if the given Debian package is installed.

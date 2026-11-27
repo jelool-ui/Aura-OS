@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Profile "vm": booting and testing the ISO in virtual machines.
+# Format: <command>|<apt package>|<description>   ("-" as command = check the package only)
+qemu-system-x86_64|qemu-system-x86|x86-64 virtual machine for boot/install tests
+qemu-img|qemu-utils|Virtual disk creation
+-|ovmf|UEFI firmware for QEMU (Secure Boot capable)

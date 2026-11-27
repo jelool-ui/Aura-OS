@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Profile "packaging": building the aurion-* .deb packages.
+# Profile "packaging": building and checking the aurion-* .deb packages.
 # Format: <command>|<apt package>|<description>   ("-" as command = check the package only)
 dpkg-buildpackage|dpkg-dev|Debian package build driver
 debuild|devscripts|Package build helper and checks

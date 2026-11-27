@@ -3,7 +3,7 @@
 #
 # AURION OS — build-host environment audit.
 #
-# Verifies that the machine matches the reference build host (Ubuntu 24.04,
+# Verifies that the machine matches the reference build host (Ubuntu 26.04,
 # amd64), has enough resources, and that the Git repository is usable.
 # Hard requirements fail the run; recommendations only warn.
 #

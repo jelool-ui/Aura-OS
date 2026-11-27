@@ -1,14 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Profile "desktop": compiling the Qt/QML/KDE components (Plasma 5 / Qt 5 on noble).
+# Profile "desktop": compiling the Qt/QML/KDE components (Plasma 6 / Qt 6 / KF 6 on resolute).
 # Format: <command>|<apt package>|<description>   ("-" as command = check the package only)
 cmake|cmake|Build system for C++/Qt components
-g++|g++|C++ compiler (C++17 minimum)
+g++|g++|C++ compiler (C++20)
 ninja|ninja-build|Fast build backend for CMake
 pkg-config|pkg-config|Library discovery
-qmlscene|qmlscene|Standalone QML preview (Qt 5)
-qmllint|qtdeclarative5-dev-tools|QML static checker (Qt 5)
-kpackagetool5|kpackagetool5|Install/validate Plasma packages (themes, plasmoids)
+clang-format|clang-format|C++ formatting (style check in CI)
+qmllint|qt6-declarative-dev-tools|QML static checker (Qt 6, /usr/lib/qt6/bin)
+qmlformat|qt6-declarative-dev-tools|QML formatter (Qt 6, /usr/lib/qt6/bin)
+qmltestrunner|qt6-declarative-dev-tools|QML unit test runner (Qt 6, /usr/lib/qt6/bin)
+kpackagetool6|kpackagetool6|Install/validate Plasma packages (look-and-feel, themes, plasmoids)
 -|extra-cmake-modules|KDE CMake modules (ECM)
--|qtbase5-dev|Qt 5 core development files
--|qtdeclarative5-dev|Qt 5 QML/Quick development files
--|libkf5plasma-dev|Plasma 5 framework development files
+-|qt6-base-dev|Qt 6 core development files
+-|qt6-declarative-dev|Qt 6 QML/Quick development files
+-|qml6-module-qttest|QtTest QML module for qmltestrunner
+-|libplasma-dev|Plasma 6 library development files
+-|libkirigami-dev|Kirigami (KF6) development files
+-|libkf6config-dev|KConfig (KF6) development files
+-|libkf6coreaddons-dev|KCoreAddons (KF6) development files
+-|libkf6i18n-dev|KI18n (KF6) development files

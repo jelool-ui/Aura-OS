@@ -27,6 +27,9 @@ Options:
   -l, --list           List available profiles and exit.
   -i, --install        Install missing packages with apt-get (uses sudo
                        when not root). Without it, the command is printed.
+  -a, --available      Do not check what is installed: check that every
+                       package of the profiles exists in this host's APT
+                       sources (validates the manifests for a release).
   -h, --help           Show this help and exit.
 
 Profiles are defined in: ${DEPS_DIR}
@@ -43,6 +46,7 @@ list_profiles() {
 
 profiles=()
 do_install=0
+check_available=0
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -58,6 +62,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         -i | --install)
             do_install=1
+            shift
+            ;;
+        -a | --available)
+            check_available=1
             shift
             ;;
         -h | --help)
@@ -77,6 +85,49 @@ if [[ " ${profiles[*]} " == *" all "* ]]; then
     mapfile -t profiles < <(list_profiles)
 fi
 
+# Every "|"-separated entry of the selected profiles, validated.
+read_entries() {
+    local profile manifest cmd pkg desc
+    for profile in "${profiles[@]}"; do
+        manifest="${DEPS_DIR}/${profile}.list"
+        if [[ ! -r "${manifest}" ]]; then
+            log_error "Unknown profile '${profile}' (no ${manifest})."
+            return 2
+        fi
+        while IFS='|' read -r cmd pkg desc || [[ -n "${cmd}" ]]; do
+            [[ -z "${cmd}" || "${cmd}" == \#* ]] && continue
+            if [[ -z "${pkg}" ]]; then
+                log_error "${manifest}: malformed entry '${cmd}'."
+                return 2
+            fi
+            printf '%s|%s|%s|%s\n' "${profile}" "${cmd}" "${pkg}" "${desc}"
+        done <"${manifest}"
+    done
+}
+
+if [[ ${check_available} -eq 1 ]]; then
+    command -v apt-cache >/dev/null 2>&1 || die "apt-cache not found: --available needs an APT-based host."
+    entries="$(read_entries)" || exit 2
+    mapfile -t pkgs < <(cut -d'|' -f3 <<<"${entries}" | sort -u)
+    unavailable=()
+    for pkg in "${pkgs[@]}"; do
+        candidate="$(apt-cache policy "${pkg}" 2>/dev/null | awk '/Candidate:/ {print $2}')"
+        if [[ -n "${candidate}" && "${candidate}" != "(none)" ]]; then
+            log_ok "  ${pkg} ${candidate}"
+        else
+            log_error "  ${pkg} not available from the configured APT sources"
+            unavailable+=("${pkg}")
+        fi
+    done
+    echo
+    if [[ ${#unavailable[@]} -gt 0 ]]; then
+        log_error "${#unavailable[@]} of ${#pkgs[@]} packages unavailable: ${unavailable[*]}"
+        exit 1
+    fi
+    log_ok "All ${#pkgs[@]} packages available (profiles: ${profiles[*]})."
+    exit 0
+fi
+
 has_dpkg=1
 if ! command -v dpkg-query >/dev/null 2>&1; then
     has_dpkg=0
@@ -87,43 +138,37 @@ missing_pkgs=()
 missing_count=0
 checked_count=0
 
-for profile in "${profiles[@]}"; do
-    manifest="${DEPS_DIR}/${profile}.list"
-    if [[ ! -r "${manifest}" ]]; then
-        log_error "Unknown profile '${profile}' (no ${manifest})."
-        exit 2
+entries="$(read_entries)" || exit 2
+current_profile=""
+
+while IFS='|' read -r profile cmd pkg desc; do
+    [[ -n "${profile}" ]] || continue
+    if [[ "${profile}" != "${current_profile}" ]]; then
+        log_info "Profile: ${profile}"
+        current_profile="${profile}"
     fi
+    checked_count=$((checked_count + 1))
 
-    log_info "Profile: ${profile}"
-    while IFS='|' read -r cmd pkg desc || [[ -n "${cmd}" ]]; do
-        [[ -z "${cmd}" || "${cmd}" == \#* ]] && continue
-        if [[ -z "${pkg}" ]]; then
-            log_error "${manifest}: malformed entry '${cmd}'."
-            exit 2
-        fi
-        checked_count=$((checked_count + 1))
-
-        if [[ "${cmd}" == "-" ]]; then
-            if [[ ${has_dpkg} -eq 0 ]]; then
-                log_warn "  ? ${pkg} — ${desc} (not verifiable)"
-                continue
-            fi
-            if have_package "${pkg}"; then
-                log_ok "  ${pkg} — ${desc}"
-                continue
-            fi
-        elif have_command "${cmd}"; then
-            log_ok "  ${cmd} — ${desc}"
+    if [[ "${cmd}" == "-" ]]; then
+        if [[ ${has_dpkg} -eq 0 ]]; then
+            log_warn "  ? ${pkg} — ${desc} (not verifiable)"
             continue
         fi
+        if have_package "${pkg}"; then
+            log_ok "  ${pkg} — ${desc}"
+            continue
+        fi
+    elif have_command "${cmd}"; then
+        log_ok "  ${cmd} — ${desc}"
+        continue
+    fi
 
-        label="${cmd}"
-        [[ "${cmd}" != "-" ]] || label="${pkg}"
-        log_error "  ${label} missing (package: ${pkg}) — ${desc}"
-        missing_count=$((missing_count + 1))
-        [[ " ${missing_pkgs[*]-} " == *" ${pkg} "* ]] || missing_pkgs+=("${pkg}")
-    done <"${manifest}"
-done
+    label="${cmd}"
+    [[ "${cmd}" != "-" ]] || label="${pkg}"
+    log_error "  ${label} missing (package: ${pkg}) — ${desc}"
+    missing_count=$((missing_count + 1))
+    [[ " ${missing_pkgs[*]-} " == *" ${pkg} "* ]] || missing_pkgs+=("${pkg}")
+done <<<"${entries}"
 
 echo
 if [[ ${missing_count} -eq 0 ]]; then

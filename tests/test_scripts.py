@@ -7,7 +7,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from aurion_testlib import ROOT, run_script
+from aurion_testlib import ROOT, load_conf, run_script
+
+CONF = load_conf()
+BASE = f'{CONF["AURION_BASE_ID"]} {CONF["AURION_BASE_VERSION"]}'
+REF_OS_RELEASE = f'ID={CONF["AURION_BASE_ID"]}\nVERSION_ID="{CONF["AURION_BASE_VERSION"]}"\n'
 
 
 class TempDirTestCase(unittest.TestCase):
@@ -67,6 +71,20 @@ class TestCheckDeps(TempDirTestCase):
         self.assertIn("2 of 2 dependencies missing", result.stdout)
         self.assertIn("--no-install-recommends aurion-dup\n", result.stdout)
 
+    def test_available_mode(self) -> None:
+        if shutil.which("apt-cache") is None:
+            self.skipTest("apt-cache not available")
+        self.write("avail.list", "bash|bash|shell\n-|aurion-not-in-any-archive|fake\n")
+        result = self.deps("--profile", "avail", "--available")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("aurion-not-in-any-archive not available", result.stdout)
+        self.assertIn("1 of 2 packages unavailable", result.stdout)
+
+        self.write("good.list", "bash|bash|shell\n")
+        result = self.deps("--profile", "good", "--available")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("All 1 packages available", result.stdout)
+
     def test_unknown_profile_is_usage_error(self) -> None:
         result = self.deps("--profile", "nope")
         self.assertEqual(result.returncode, 2)
@@ -82,7 +100,7 @@ class TestCheckDeps(TempDirTestCase):
     def test_list_profiles(self) -> None:
         result = run_script("check-deps.sh", "--list")
         self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stdout.split(), ["core", "desktop", "iso", "lint", "packaging"])
+        self.assertEqual(result.stdout.split(), ["core", "desktop", "iso", "lint", "packaging", "vm"])
 
     def test_help(self) -> None:
         result = run_script("check-deps.sh", "--help")
@@ -96,12 +114,12 @@ class TestCheckEnv(TempDirTestCase):
         return run_script("check-env.sh", *args, env={"AURION_OS_RELEASE": str(path)})
 
     def test_reference_host_detected(self) -> None:
-        result = self.env_check('ID=ubuntu\nVERSION_ID="24.04"\n')
-        self.assertIn("OS: ubuntu 24.04 (reference build host)", result.stdout)
+        result = self.env_check(REF_OS_RELEASE)
+        self.assertIn(f"OS: {BASE} (reference build host)", result.stdout)
 
     def test_other_os_warns_but_passes(self) -> None:
         result = self.env_check('ID=fedora\nVERSION_ID="41"\n')
-        self.assertIn("reference host is ubuntu 24.04", result.stdout)
+        self.assertIn(f"reference host is {BASE}", result.stdout)
         self.assertEqual(result.returncode, 0, result.stdout)
 
     def test_strict_turns_warnings_into_failure(self) -> None:
@@ -111,7 +129,7 @@ class TestCheckEnv(TempDirTestCase):
 
     def test_os_release_is_not_executed(self) -> None:
         marker = self.tmp / "pwned"
-        result = self.env_check(f'ID=ubuntu\nVERSION_ID="24.04"\ntouch {marker}\n')
+        result = self.env_check(f"{REF_OS_RELEASE}touch {marker}\n")
         self.assertFalse(marker.exists(), "os-release content was executed")
         self.assertIn("reference build host", result.stdout)
 

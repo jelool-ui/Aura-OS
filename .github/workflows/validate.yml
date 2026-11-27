@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # AURION OS — repository validation.
-# Runs the same checks as `make check` on the reference build host.
+# The main job runs inside an Ubuntu 26.04 container (the reference build
+# host) and executes the same checks as `make check`.
 
 name: Validate
 
@@ -20,20 +21,28 @@ concurrency:
 
 jobs:
   validate:
-    name: Lint & tests (Ubuntu 24.04)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    name: Lint & tests (Ubuntu 26.04)
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    timeout-minutes: 20
     env:
       NO_COLOR: "1"
+      DEBIAN_FRONTEND: noninteractive
 
     steps:
+      # git must exist before checkout, otherwise actions/checkout downloads a
+      # tarball without .git and lint.sh (git ls-files) cannot run.
+      - name: Install tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            ca-certificates git python3 jq shellcheck yamllint make
+
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install lint tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends shellcheck yamllint
+      - name: Trust the workspace
+        run: git config --global --add safe.directory "${GITHUB_WORKSPACE}"
 
       - name: Audit build environment
         run: ./scripts/check-env.sh
@@ -41,22 +50,11 @@ jobs:
       - name: Check dependencies (core, lint)
         run: ./scripts/check-deps.sh --profile core --profile lint
 
-      - name: Report optional profiles (informational)
-        run: |
-          for p in packaging desktop iso; do
-            ./scripts/check-deps.sh --profile "${p}" \
-              || echo "::notice title=Optional profile '${p}'::not installed on runner"
-          done
+      - name: Manifests resolve on Ubuntu 26.04
+        run: ./scripts/check-deps.sh --profile all --available
 
       - name: Static checks
         run: ./scripts/lint.sh
-
-      - name: Lint GitHub workflows (actionlint)
-        # Go is preinstalled on ubuntu-24.04 runners; the module download is
-        # verified against the Go checksum database (no curl | bash).
-        run: |
-          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint"
 
       - name: Unit & functional tests
         run: python3 -m unittest discover -s tests -v
@@ -67,3 +65,18 @@ jobs:
             echo "::error::Files that look like secrets are tracked by Git."
             exit 1
           fi
+
+  workflows:
+    name: Lint GitHub workflows (actionlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Go is preinstalled on GitHub-hosted runners; the module download is
+      # verified against the Go checksum database (no curl | bash).
+      - name: actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          "$(go env GOPATH)/bin/actionlint"
