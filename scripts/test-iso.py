@@ -10,13 +10,15 @@ To get logs without changing the image, the test drives the GRUB menu like a
 user would: it presses Up (harmless before GRUB, and it stops GRUB's countdown
 on the first entry), then edits that entry to append "console=ttyS0" to the
 kernel command line, and boots it with Ctrl+X. Then:
-  - the serial log must show casper and the AURION OS login banner;
-  - with --mode secureboot, the firmware's SecureBoot EFI variable must be 1
-    in the running system: the firmware enforced signatures on shim, GRUB
-    and the kernel (an unsigned one would not have started);
-  - the test logs in as the live user on the serial console and checks that
-    graphical.target and SDDM are active, that KWin (Wayland) and the Plasma
-    shell run for the live user and that the session type is "wayland".
+  - the serial log must show the AURION OS login banner;
+  - the test logs in as the live user on the serial console and checks, in
+    the running system: the firmware mode (EFI or legacy BIOS); with
+    --mode secureboot, that the firmware's SecureBoot EFI variable is 1 (the
+    firmware enforced signatures on shim, GRUB and the kernel: an unsigned
+    one would not have started); a casper live system (boot=casper, overlay
+    root); graphical.target and SDDM active; no failed unit and no core
+    dump; KWin (Wayland) and the Plasma shell running for the live user;
+    a "wayland" session; os-release ID=aurion.
 Screenshots are taken along the way (QMP screendump) for visual review.
 
 Exit codes: 0 = all checks passed, 1 = a check failed or timed out,
@@ -61,6 +63,8 @@ GUEST_CHECK = (
     " failed=$(systemctl --failed --no-legend --plain | awk '{print $1}' | paste -sd, -)"
     " kernel=$(uname -r)"
     " efi=$(test -d /sys/firmware/efi && echo 1 || echo 0)"
+    " casper=$(grep -c boot=casper /proc/cmdline)"
+    " rootfs=$(findmnt -no FSTYPE /)"
     " sb=$(od -An -tu1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null"
     " | awk '{print $NF}')"
     " dpms=$(cat /sys/class/drm/card*-*/dpms 2>/dev/null | paste -sd, -)"
@@ -328,7 +332,7 @@ def main(argv: list[str] | None = None) -> int:
         minute = 0
         while time.monotonic() - boot < args.timeout:
             if vm.poll() is not None:
-                print(f"[{args.mode}] QEMU exited unexpectedly", file=sys.stderr)
+                print(f"[{args.mode}] QEMU exited unexpectedly (status {vm.returncode}, see qemu.log)", file=sys.stderr)
                 break
             if LOGIN_PROMPT.search(serial.text()):
                 reached = True
@@ -340,7 +344,6 @@ def main(argv: list[str] | None = None) -> int:
             time.sleep(5)
         results["boot reached the login prompt (serial console)"] = reached
         text = serial.text()
-        results["casper live boot"] = "casper" in text.lower()
         results["AURION OS console banner (/etc/issue)"] = "AURION OS" in text
         if reached:
             print(f"[{args.mode}] login prompt after {int(time.monotonic() - boot)} s", flush=True)
@@ -363,6 +366,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[{args.mode}] live system: {check}", flush=True)
             sessions = check.get("types", "")
             results["Linux kernel running"] = bool(check.get("kernel"))
+            # casper mounts the squashfs under a writable overlay as "/".
+            results["casper live system (boot=casper, overlay root)"] = (
+                check.get("casper") == "1" and check.get("rootfs") == "overlay")
             if args.mode == "secureboot":
                 results["booted in UEFI mode"] = check.get("efi") == "1"
                 # EFI variable SecureBoot = 1: the firmware enforced signatures
