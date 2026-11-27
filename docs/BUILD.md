@@ -1,6 +1,7 @@
 # Guide de build et de vérification
 
-État en phase 3 : vérifications, construction et tests des paquets `aurion-*`.
+État en phase 4 : vérifications, génération de l'identité visuelle, construction
+et tests des paquets `aurion-*`.
 La construction de l'ISO sera documentée ici lorsqu'elle existera réellement
 (phase 6).
 
@@ -111,6 +112,36 @@ python3 system/aurion-desktop/kubuntu-seeds.py --check
 
 ```bash
 python3 system/aurion-desktop/kubuntu-seeds.py --write
+```
+
+## Identité visuelle
+
+Régénérer les déclinaisons du logo (versionnées) après une modification de
+`branding/logo/aurion-symbol.svg` ou de la palette :
+
+```bash
+python3 branding/tools/make-logo.py
+```
+
+Produire les autres ressources dans un dossier, pour les examiner (les paquets
+les produisent eux-mêmes au build) :
+
+```bash
+python3 branding/tools/generate-themes.py --out build/themes
+```
+
+```bash
+python3 branding/tools/make-wallpapers.py --out build/wallpapers
+```
+
+```bash
+python3 branding/tools/make-plymouth.py --out build/plymouth
+```
+
+Rendre un SVG en PNG (paquet `librsvg2-bin`, profil `packaging`) :
+
+```bash
+rsvg-convert build/wallpapers/dark/3840x2160.svg -o build/wallpaper-dark.png
 ```
 
 ## Intégration continue

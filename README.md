@@ -1,5 +1,12 @@
 # AURION OS
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/logo/aurion-logo-on-dark.svg">
+    <img src="branding/logo/aurion-logo-on-light.svg" alt="AURION OS" height="96">
+  </picture>
+</p>
+
 > **A new generation of computing.**
 
 AURION OS est une distribution Linux de bureau basée sur **Ubuntu 26.04 LTS** et
@@ -9,17 +16,17 @@ ordinateurs de bureau et portables.
 
 | | |
 |---|---|
-| **Statut** | Phase 3 — premiers paquets `aurion-*` (aucune image ISO n'est encore produite) |
+| **Statut** | Phase 4 — identité visuelle et paquets `aurion-*` (aucune image ISO n'est encore produite) |
 | **Version** | 0.1.0 (développement) — nom de code `lumen` |
 | **Base** | Ubuntu 26.04 LTS « resolute », amd64 |
 | **Bureau** | KDE Plasma 6.6 / Qt 6.10 / KF 6.24 (paquets Ubuntu 26.04), session Wayland |
 | **Licence** | GPL-3.0-or-later (code) — voir [LICENSE](LICENSE) |
 
 > ⚠️ Le projet est jeune : ce dépôt contient l'architecture, les outils de
-> vérification, l'intégration continue et les premiers paquets système
-> (`aurion-base-files`, `aurion-settings`, `aurion-desktop`). Le thème,
-> l'installateur et l'ISO seront développés dans les phases suivantes (voir
-> [docs/TECHNICAL_PLAN.md](docs/TECHNICAL_PLAN.md) §8).
+> vérification, l'intégration continue, l'identité visuelle (logo, couleurs,
+> fond d'écran, écran de démarrage) et cinq paquets `aurion-*`. La mise en page
+> du bureau, l'écran de connexion, l'installateur et l'ISO seront développés
+> dans les phases suivantes (voir [docs/TECHNICAL_PLAN.md](docs/TECHNICAL_PLAN.md) §8).
 
 ## Organisation du dépôt
 
@@ -97,8 +104,8 @@ de dépendances.
 ## Licences et marques
 
 - Le code du projet est distribué sous **GPL-3.0-or-later**.
-- Les ressources graphiques originales (dossier `branding/`) seront publiées
-  sous **CC BY-SA 4.0** ; le nom et le logo « AURION OS » restent des signes
+- Les ressources graphiques originales (dossier `branding/`) sont publiées
+  sous **CC BY-SA 4.0** (`branding/LICENSE-CC-BY-SA-4.0.txt`) ; le nom et le logo « AURION OS » restent des signes
   distinctifs du projet.
 - AURION OS redistribue des logiciels tiers (Ubuntu, KDE, Calamares…) sous
   leurs licences respectives. Aucun logo, marque ou ressource propriétaire de

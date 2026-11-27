@@ -8,7 +8,7 @@ Chaque sous-dossier est un paquet source Debian (`debian/`), construit par
 | Paquet | Rôle | État |
 |---|---|---|
 | `aurion-base-files` | Identité du système : `os-release`, `lsb-release`, `issue`, `issue.net` | ✅ 0.1.0 |
-| `aurion-settings` | Réglages par défaut de la session Plasma | ✅ 0.1.0 (réglages fonctionnels ; défauts visuels en phase 4) |
+| `aurion-settings` | Réglages par défaut de la session Plasma | ✅ 0.1.0 (session et défauts visuels ; look-and-feel en phase 5) |
 | `aurion-desktop` | Méta-paquet du bureau complet | ✅ 0.1.0 |
 | `aurion-archive-keyring` | Clé publique et source APT du dépôt AURION | 🟡 phase 8 (clé à créer par le mainteneur) |
 
@@ -25,6 +25,7 @@ VERSION_CODENAME=resolute
 ID=aurion
 ID_LIKE="ubuntu debian"
 UBUNTU_CODENAME=resolute
+LOGO=aurion-logo
 ```
 
 Choix vérifiés dans un système 26.04 réel :
@@ -60,10 +61,17 @@ Choix vérifiés dans un système 26.04 réel :
 | `/etc/sddm.conf.d/10-aurion-wayland.conf` | Écran de connexion SDDM sous Wayland (KWin). Indispensable : aucun serveur X n'est installé par défaut |
 | `/etc/sddm.conf.d/20-aurion.conf` | Session Plasma présélectionnée, thème `breeze` en attendant `aurion-sddm-theme` |
 | `/etc/xdg/plasma-workspace/env/aurion-ksshaskpass.sh` | Saisie des phrases de passe SSH via ksshaskpass, s'il est installé |
-| `/etc/xdg/kcm-about-distrorc` | Nom et site d'AURION OS dans « À propos de ce système » |
+| `/etc/xdg/kcm-about-distrorc` | Nom, logo et site d'AURION OS dans « À propos de ce système » |
+| `/etc/xdg/kdeglobals` | Défauts KDE générés depuis la palette : couleurs « AURION Dark » complètes, polices Inter 10 et JetBrains Mono 10, icônes Breeze Dark. Chaque utilisateur peut les changer |
 
 Ces réglages fonctionnels reprennent ceux de `kubuntu-settings-desktop`, sans
-sa marque, d'où le `Conflicts: kubuntu-settings-desktop`. Le script
+sa marque, d'où le `Conflicts: kubuntu-settings-desktop`.
+
+`kdeglobals` ne définit volontairement pas `AccentColor` : les tests ont montré
+que Plasma recalcule alors la couleur de sélection et remplace celle du
+schéma, ce qui donnait du texte blanc sur bleu pâle en mode clair. Sans cette
+clé, les sélections gardent les couleurs vérifiées (5,73:1 en clair, 6,75:1
+en sombre). Le script
 casper-bottom de la session live sera ajouté avec l'ISO (phase 6).
 
 ## aurion-desktop

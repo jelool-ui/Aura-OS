@@ -58,8 +58,8 @@ Légende d'état : ✅ en place · 🟡 conçu, à implémenter · ⬜ à concev
 | Module | Rôle | Sorties (paquets prévus) | État |
 |---|---|---|---|
 | `system/` | Identité système, dépôt APT, réglages par défaut, méta-paquet | `aurion-base-files` ✅, `aurion-settings` ✅ (session), `aurion-desktop` ✅ (méta), `aurion-archive-keyring` 🟡 | ✅ phase 3 |
-| `desktop/` | Thème et comportement de Plasma | `aurion-plasma-theme`, `aurion-look-and-feel`, `aurion-sddm-theme` | 🟡 |
-| `branding/` | Ressources graphiques et tokens de design | `aurion-branding` (logos, fonds, Plymouth) | ✅ palette |
+| `desktop/` | Thème et comportement de Plasma | `aurion-plasma-theme` ✅ (couleurs), `aurion-look-and-feel` 🟡, `aurion-sddm-theme` 🟡 | ✅ phase 4 (couleurs) |
+| `branding/` | Logo, palette, générateurs de thèmes | `aurion-branding` ✅ (logo, icône, fond d'écran, Plymouth) | ✅ phase 4 |
 | `installer/` | Configuration Calamares pour AURION | `aurion-calamares-settings` | 🟡 |
 | `applications/` | Pages d'accueil (`plasma-welcome`) puis applications propres si besoin | `aurion-welcome-pages`, … | ⬜ |
 | `scripts/` | Vérification de l'hôte, lint, build et tests des paquets, (plus tard) build de l'ISO | — | ✅ vérification, paquets |
@@ -103,7 +103,7 @@ consomme ses sorties installées ou une interface listée ci-dessus.
 | Étape | Outils | Phase |
 |---|---|---|
 | 0. Vérifications (env, dépendances, lint, tests) | `scripts/check-*.sh`, `lint.sh`, unittest, GitHub Actions | ✅ phase 1 |
-| 1. Génération des ressources dérivées de la palette | Python (stdlib) | 🟡 |
+| 1. Génération des ressources dérivées de la palette | `branding/tools/*.py` (Python stdlib) + `rsvg-convert` | ✅ phase 4 |
 | 2. Paquets `aurion-*` | `scripts/build-packages.sh` (`debhelper`, `dpkg-buildpackage`, `lintian`), `scripts/test-packages.sh` ; CMake pour le C++/QML plus tard | ✅ phase 3 |
 | 3. Rootfs | `debootstrap resolute`, chroot, APT | 🟡 (rootfs 26.04 de test déjà construit) |
 | 4–5. Image live et ISO | `casper`, `squashfs-tools`, `xorriso`, GRUB EFI signé + shim | 🟡 |

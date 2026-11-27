@@ -7,6 +7,31 @@ projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté — phase 4 (identité visuelle)
+- Logo AURION OS : symbole original (arche en ogive et soleil levant),
+  logotype géométrique tracé sans police, déclinaisons claire, sombre et
+  monochrome générées par `branding/tools/make-logo.py`.
+- Palette version 2 : couleurs sémantiques (erreur, avertissement, succès,
+  liens) et surfaces de vue, contrastes WCAG AA vérifiés.
+- Générateurs : schémas de couleurs KDE et `kdeglobals`
+  (`generate-themes.py`), fond d'écran « AURION Dawn » clair et sombre
+  (`make-wallpapers.py`), écran de démarrage Plymouth (`make-plymouth.py`).
+- Paquet `aurion-branding` 0.1.0 : logo, icône `aurion-logo`, fond d'écran,
+  écran de démarrage par défaut ; images rendues au build, licence
+  CC BY-SA 4.0.
+- Paquet `aurion-plasma-theme` 0.1.0 : schémas « AURION Dark » et
+  « AURION Light ».
+- `aurion-settings` : défauts visuels (couleurs, polices Inter et JetBrains
+  Mono, icônes Breeze Dark) et logo dans « À propos de ce système ».
+- `aurion-base-files` : `LOGO=aurion-logo` dans `os-release`.
+
+### Corrigé — phase 4
+- Sélection illisible en mode clair : `kdeglobals` ne définit plus
+  `AccentColor`, qui faisait remplacer par Plasma les couleurs de sélection
+  vérifiées.
+- Liens invisibles dans une sélection : ils prennent la couleur du texte
+  sélectionné.
+
 ### Ajouté — phase 3 (infrastructure de paquets)
 - `scripts/build-packages.sh` : construction sans root de chaque paquet source,
   lintian bloquant (erreurs et avertissements), sortie dans `out/debs/`.
