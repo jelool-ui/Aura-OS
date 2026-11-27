@@ -33,5 +33,7 @@ Description: AURION OS default session settings
   - AURION login screen;
   - SDDM greeter running on Wayland (KWin), Plasma session preselected;
   - SSH passphrase prompts through ksshaskpass when it is installed;
-  - AURION OS name and logo in "About this System".
+  - AURION OS name and logo in "About this System";
+  - live image only (casper): no screen lock, blanking, suspend, file
+    indexing or wallet prompts in the live session.
 

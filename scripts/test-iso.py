@@ -32,6 +32,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import zlib
 from pathlib import Path
@@ -42,6 +43,22 @@ FIRMWARE = {
     "secureboot": ("OVMF_CODE_4M.secboot.fd", "OVMF_VARS_4M.ms.fd"),
 }
 GRAPHICAL = re.compile(r"Reached target graphical\.target")
+# CSI sequences, OSC/DCS strings (terminated by BEL or ESC \), other ESC x.
+ANSI = re.compile(r"\x1b(\[[0-9;?=]*[A-Za-z]|\][^\x07\x1b]*(\x07|\x1b\\)|P[^\x1b]*\x1b\\|.)")
+LIVE_USER = "aurion"
+# Run in the live system over the serial console after logging in as the live
+# user; prints one line that check_line() parses.
+GUEST_CHECK = (
+    "echo AURION-CHECK"
+    " kwin=$(pgrep -u aurion -c -x kwin_wayland)"
+    " shell=$(pgrep -u aurion -c -x plasmashell)"
+    " locker=$(pgrep -u aurion -c kscreenlocker)"
+    " os=$(. /etc/os-release; echo $ID)"
+    " types=$(for s in $(loginctl list-sessions --no-legend | awk '{print $1}');"
+    " do loginctl show-session $s -p Name -p Type --value | paste -sd: ; done | paste -sd, -)"
+    " END"
+)
+CHECK_LINE = re.compile(r"^AURION-CHECK (.*) END\s*$", re.M)
 SECURE_BOOT_ON = re.compile(r"Secure boot enabled")
 KERNEL_ARGS = " console=ttyS0,115200"
 # Lines between "setparams" (cursor start) and "linux" in GRUB's editor.
@@ -49,6 +66,70 @@ LINUX_LINE_OFFSET = 3
 
 # QEMU "sendkey" names for the characters typed into the GRUB editor.
 KEYS = {" ": "spc", "=": "equal", ",": "comma", ".": "dot", "-": "minus", "/": "slash", "_": "shift-minus"}
+
+
+def strip_ansi(text: str) -> str:
+    """Remove terminal escape sequences (systemd colours its status lines)."""
+    return ANSI.sub("", text).replace("\r", "")
+
+
+def parse_check(text: str) -> dict[str, str] | None:
+    """Parse the AURION-CHECK line printed by GUEST_CHECK."""
+    match = CHECK_LINE.search(strip_ansi(text))
+    if match is None:
+        return None
+    return dict(item.split("=", 1) for item in match.group(1).split() if "=" in item)
+
+
+class SerialConsole:
+    """QEMU serial port over a UNIX socket: logged to a file, readable, writable."""
+
+    def __init__(self, path: Path, log: Path, timeout: float = 30) -> None:
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                self.sock.connect(str(path))
+                break
+            except OSError:
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(0.2)
+        self.log = log.open("ab")
+        self.buffer = bytearray()
+        self.lock = threading.Lock()
+        threading.Thread(target=self._reader, daemon=True).start()
+
+    def _reader(self) -> None:
+        while True:
+            try:
+                data = self.sock.recv(65536)
+            except OSError:
+                return
+            if not data:
+                return
+            with self.lock:
+                self.buffer += data
+            self.log.write(data)
+            self.log.flush()
+
+    def text(self) -> str:
+        with self.lock:
+            return strip_ansi(self.buffer.decode("utf-8", errors="replace"))
+
+    def mark(self) -> int:
+        return len(self.text())
+
+    def send(self, line: str) -> None:
+        self.sock.sendall(line.encode() + b"\r")
+
+    def wait_for(self, pattern: re.Pattern, timeout: float, since: int = 0) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if pattern.search(self.text()[since:]):
+                return True
+            time.sleep(1)
+        return False
 
 
 def sendkey_names(text: str) -> list[str]:
@@ -136,7 +217,7 @@ class Qmp:
             ppm.unlink(missing_ok=True)
 
 
-def qemu_command(args: argparse.Namespace, work: Path, qmp: Path, serial: Path) -> list[str]:
+def qemu_command(args: argparse.Namespace, work: Path, qmp: Path, serial_socket: Path) -> list[str]:
     accel = "kvm" if os.access("/dev/kvm", os.R_OK | os.W_OK) else "tcg"
     machine = "q35" if args.mode != "bios" else "pc"
     if args.mode == "secureboot":
@@ -147,7 +228,7 @@ def qemu_command(args: argparse.Namespace, work: Path, qmp: Path, serial: Path) 
         "-drive", f"file={args.iso},media=cdrom,readonly=on,if=none,id=cd",
         "-device", "ide-cd,drive=cd,bootindex=0" if args.mode == "bios" else "ide-cd,drive=cd,bootindex=0,bus=ide.0",
         "-vga", "none", "-device", "virtio-vga", "-display", "none",
-        "-serial", f"file:{serial}", "-qmp", f"unix:{qmp},server=on,wait=off",
+        "-serial", f"unix:{serial_socket},server=on,wait=off", "-qmp", f"unix:{qmp},server=on,wait=off",
         "-nic", "user,model=virtio-net-pci",
     ]
     if args.mode in FIRMWARE:
@@ -187,15 +268,16 @@ def main(argv: list[str] | None = None) -> int:
     out = args.out / args.mode
     out.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="aurion-iso-test-"))
-    qmp_path, serial = work / "qmp.sock", out / "serial.log"
-    serial.unlink(missing_ok=True)
-    command = qemu_command(args, work, qmp_path, serial)
+    qmp_path, serial_path, serial_log = work / "qmp.sock", work / "serial.sock", out / "serial.log"
+    serial_log.unlink(missing_ok=True)
+    command = qemu_command(args, work, qmp_path, serial_path)
     (out / "qemu-command.txt").write_text(" ".join(command) + "\n")
     print(f"[{args.mode}] starting QEMU ({'KVM' if 'accel=kvm' in command[2] else 'TCG emulation'})", flush=True)
     vm = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=open(out / "qemu.log", "wb"))
     results: dict[str, bool] = {}
     try:
         qmp = Qmp(qmp_path)
+        serial = SerialConsole(serial_path, serial_log)
         # 1. Stop GRUB's countdown on the first entry (Up is harmless before GRUB).
         start = time.monotonic()
         shot = 0
@@ -227,8 +309,7 @@ def main(argv: list[str] | None = None) -> int:
             if vm.poll() is not None:
                 print(f"[{args.mode}] QEMU exited unexpectedly", file=sys.stderr)
                 break
-            text = serial.read_text(errors="replace") if serial.exists() else ""
-            if GRAPHICAL.search(text):
+            if GRAPHICAL.search(serial.text()):
                 reached = True
                 break
             elapsed = int((time.monotonic() - boot) // 60)
@@ -237,15 +318,41 @@ def main(argv: list[str] | None = None) -> int:
                 qmp.screenshot(out / f"10-boot-{minute:02d}min.png")
             time.sleep(5)
         results["graphical.target reached"] = reached
-        if reached:
-            print(f"[{args.mode}] graphical.target after {int(time.monotonic() - boot)} s", flush=True)
-            time.sleep(args.desktop_wait)
-        qmp.screenshot(out / "20-final.png")
-        text = serial.read_text(errors="replace") if serial.exists() else ""
+        text = serial.text()
         results["kernel booted (Linux version on serial)"] = "Linux version" in text
         results["casper live boot"] = "casper" in text.lower()
         if args.mode == "secureboot":
             results["Secure Boot enforced (kernel: Secure boot enabled)"] = bool(SECURE_BOOT_ON.search(text))
+        if reached:
+            print(f"[{args.mode}] graphical.target after {int(time.monotonic() - boot)} s", flush=True)
+            # 4. Let the live session start, then look at the screen.
+            time.sleep(args.desktop_wait)
+            qmp.screenshot(out / "20-desktop.png")
+            # 5. Log in on the serial console as the live user (no password)
+            #    and ask the system what is running.
+            mark = serial.mark()
+            serial.send("")
+            if serial.wait_for(re.compile(r"login:\s*$", re.M), 60, mark):
+                serial.send(LIVE_USER)
+                if serial.wait_for(re.compile(r"Password:\s*$", re.M), 10, mark):
+                    serial.send("")
+                serial.wait_for(re.compile(rf"{LIVE_USER}@\S+:.*\$\s*$", re.M), 60, mark)
+            mark = serial.mark()
+            serial.send(GUEST_CHECK)
+            serial.wait_for(CHECK_LINE, 60, mark)
+            check = parse_check(serial.text()[mark:]) or {}
+            print(f"[{args.mode}] live system: {check}", flush=True)
+            sessions = check.get("types", "")
+            results["live system is AURION OS (os-release ID=aurion)"] = check.get("os") == "aurion"
+            results["KWin Wayland compositor running for the live user"] = check.get("kwin", "0") not in ("", "0")
+            results["Plasma shell running for the live user"] = check.get("shell", "0") not in ("", "0")
+            # loginctl prints the requested properties in its own order.
+            results["live user's graphical session type is wayland"] = any(
+                "wayland" in part.split(":") and LIVE_USER in part.split(":") for part in sessions.split(","))
+            # Wake the screen (Shift) and take the final screenshot.
+            qmp.key("shift")
+            time.sleep(5)
+            qmp.screenshot(out / "30-final.png")
         try:
             qmp.command("quit")
         except (ConnectionError, RuntimeError, OSError):
