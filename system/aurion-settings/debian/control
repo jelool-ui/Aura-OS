@@ -1,0 +1,23 @@
+Source: aurion-settings
+Section: kde
+Priority: optional
+Maintainer: AURION OS Project <noreply@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/jelool-ui/Aura-OS
+Vcs-Browser: https://github.com/jelool-ui/Aura-OS
+Vcs-Git: https://github.com/jelool-ui/Aura-OS.git
+
+Package: aurion-settings
+Architecture: all
+Depends: kwin-wayland, sddm, ${misc:Depends}
+Conflicts: kubuntu-settings-desktop
+Description: AURION OS default session settings
+ System-wide defaults for the AURION OS Plasma session:
+  - SDDM greeter running on Wayland (KWin), Plasma session preselected;
+  - SSH passphrase prompts through ksshaskpass when it is installed;
+  - AURION OS identification in "About this System".
+ .
+ Visual defaults (look-and-feel, colours, fonts) are added by later
+ releases of this package.

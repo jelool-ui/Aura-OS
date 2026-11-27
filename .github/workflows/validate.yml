@@ -66,6 +66,48 @@ jobs:
             exit 1
           fi
 
+  packages:
+    name: Packages — build, lintian, lifecycle (Ubuntu 26.04)
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    timeout-minutes: 30
+    env:
+      NO_COLOR: "1"
+      DEBIAN_FRONTEND: noninteractive
+
+    steps:
+      - name: Install base tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates git python3 jq
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Trust the workspace
+        run: git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+
+      - name: Install packaging dependencies
+        run: ./scripts/check-deps.sh --profile core --profile packaging --install
+
+      - name: Build packages (lintian errors and warnings fail)
+        run: ./scripts/build-packages.sh
+
+      - name: Lifecycle tests (install, upgrade, remove, purge)
+        run: ./scripts/test-packages.sh --yes
+
+      - name: Kubuntu drift (informational, see kubuntu-drift.yml)
+        run: |
+          python3 system/aurion-desktop/kubuntu-seeds.py --check \
+            || echo "::warning title=kubuntu-desktop drift::seeds differ, see kubuntu-seeds.py --check"
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurion-debs
+          path: out/debs/*.deb
+          if-no-files-found: error
+
   workflows:
     name: Lint GitHub workflows (actionlint)
     runs-on: ubuntu-latest

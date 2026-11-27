@@ -1,0 +1,214 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# AURION OS — installation lifecycle tests of the built packages.
+#
+# DESTRUCTIVE: installs, upgrades, removes and purges packages on the running
+# system. Run it only as root in a disposable Ubuntu 26.04 environment (CI
+# container, chroot, VM), after scripts/build-packages.sh. It refuses to run
+# without --yes.
+#
+# Scenarios:
+#   1. aurion-base-files: install, reinstall base-files, reinstall itself,
+#      remove (Ubuntu files restored byte for byte), install + purge;
+#      python-apt (add-apt-repository, PPAs) must keep working
+#   2. aurion-settings: install, remove, purge
+#   3. aurion-desktop: dependency resolution (apt simulation, or a real
+#      installation with --full), without any Kubuntu branding package
+#
+# Exit codes: 0 = all scenarios passed, 1 = a check failed, 2 = usage error.
+
+# The predicates below are called indirectly through check().
+# shellcheck disable=SC2317
+
+set -Eeuo pipefail
+
+# shellcheck source=scripts/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+
+DEBS="${AURION_ROOT}/out/debs"
+DIVERTED=(/usr/lib/os-release /etc/lsb-release /etc/issue /etc/issue.net)
+BRANDING_RE='^(kubuntu-settings-desktop|kubuntu-wallpapers|plymouth-theme-kubuntu-[a-z]+|fonts-ubuntu)$'
+confirmed=0
+full=0
+failures=0
+
+usage() {
+    cat <<EOF
+Usage: $(basename "$0") --yes [--full]
+
+Run the package lifecycle tests. DESTRUCTIVE: modifies the installed system.
+
+  --yes    Confirm that this is a disposable test system.
+  --full   Really install aurion-desktop (large download) instead of an
+           apt simulation.
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --yes) confirmed=1; shift ;;
+        --full) full=1; shift ;;
+        -h | --help) usage; exit 0 ;;
+        *) log_error "Unknown option: $1"; usage >&2; exit 2 ;;
+    esac
+done
+
+[[ ${confirmed} -eq 1 ]] || { usage >&2; die "Refusing to modify this system without --yes."; }
+[[ ${EUID} -eq 0 ]] || die "Must run as root (in a disposable environment)."
+
+aurion_load_config
+export DEBIAN_FRONTEND=noninteractive
+
+deb() {
+    local matches=("${DEBS}/$1"_*_all.deb)
+    [[ -f "${matches[0]}" ]] || die "Missing ${DEBS}/$1_*_all.deb: run scripts/build-packages.sh first."
+    printf '%s\n' "${matches[0]}"
+}
+
+apt_quiet() {
+    local log
+    log="$(mktemp)"
+    if ! apt-get "$@" >"${log}" 2>&1; then
+        cat "${log}" >&2
+        rm -f "${log}"
+        return 1
+    fi
+    rm -f "${log}"
+}
+
+check() {
+    local description="$1"
+    shift
+    if "$@"; then
+        log_ok "${description}"
+    else
+        log_error "${description}"
+        failures=$((failures + 1))
+    fi
+}
+
+# ${Status} is a dpkg-query format field, not a shell expansion.
+# shellcheck disable=SC2016
+installed() { [[ "$(dpkg-query -W -f='${Status}' "$1" 2>/dev/null)" == "install ok installed" ]]; }
+os_field() { sed -n -E "s/^$1=\"?([^\"]*)\"?$/\\1/p" /etc/os-release; }
+diversions() { dpkg-divert --list "$1" | wc -l; }
+first_line_is() { [[ "$(head -n1 "$1" 2>/dev/null)" == "$2"* ]]; }
+no_leftovers() {
+    local f
+    for f in "${DIVERTED[@]}"; do
+        [[ ! -e "${f}.ubuntu" && ! -e "${f}.aurion-new" ]] || return 1
+    done
+}
+same_as_snapshot() {
+    local f
+    for f in "${DIVERTED[@]}"; do
+        cmp -s "${f}" "${snapshot}/$(basename "${f}")" || return 1
+    done
+}
+
+assert_aurion() {
+    check "os-release ID=${AURION_ID}" test "$(os_field ID)" = "${AURION_ID}"
+    check "os-release NAME=${AURION_NAME}" test "$(os_field NAME)" = "${AURION_NAME}"
+    check "os-release keeps VERSION_CODENAME=${AURION_BASE_CODENAME}" \
+        test "$(os_field VERSION_CODENAME)" = "${AURION_BASE_CODENAME}"
+    check "os-release keeps UBUNTU_CODENAME=${AURION_BASE_CODENAME}" \
+        test "$(os_field UBUNTU_CODENAME)" = "${AURION_BASE_CODENAME}"
+    if command -v lsb_release >/dev/null; then
+        check "lsb_release -cs prints ${AURION_BASE_CODENAME}" test "$(lsb_release -cs)" = "${AURION_BASE_CODENAME}"
+    fi
+    check "/etc/issue shows ${AURION_NAME}" first_line_is /etc/issue "${AURION_NAME} "
+    check "/etc/issue.net shows ${AURION_NAME}" first_line_is /etc/issue.net "${AURION_NAME} "
+    check "/etc/lsb-release is AURION's" grep -qx "DISTRIB_DESCRIPTION=\"${AURION_NAME} ${AURION_VERSION}\"" /etc/lsb-release
+    check "4 diversions owned by aurion-base-files" test "$(diversions aurion-base-files)" -eq 4
+    check "Ubuntu's os-release kept as .ubuntu" grep -qx 'ID=ubuntu' /usr/lib/os-release.ubuntu
+    check "Ubuntu's issue kept as .ubuntu" first_line_is /etc/issue.ubuntu "Ubuntu "
+    check "python-apt resolves the Ubuntu templates for ${AURION_ID} (add-apt-repository, PPAs)" \
+        python3 -c 'from aptsources.distro import get_distro
+from aptsources.sourceslist import SourcesList
+d = get_distro()
+d.get_sources(SourcesList())
+assert d.codename == "'"${AURION_BASE_CODENAME}"'" and d.source_template.components'
+}
+
+assert_ubuntu_restored() {
+    check "os-release ID=ubuntu again" test "$(os_field ID)" = "ubuntu"
+    check "identification files identical to the original Ubuntu files" same_as_snapshot
+    check "no diversion left" test "$(diversions aurion-base-files)" -eq 0
+    check "no .ubuntu/.aurion-new file left" no_leftovers
+}
+
+[[ "$(os_field ID)" == "ubuntu" ]] || die "This system is not a plain Ubuntu (os-release ID=$(os_field ID))."
+apt_quiet update
+# Bring base-files to its candidate version first, so that "reinstall
+# base-files" below does not change Ubuntu's files and the comparison holds.
+apt_quiet install -y --no-install-recommends base-files lsb-release python3-apt
+
+# Ubuntu's files, to compare with after removal.
+snapshot="$(mktemp -d)"
+trap 'rm -rf "${snapshot}"' EXIT
+for f in "${DIVERTED[@]}"; do
+    [[ -f "${f}" ]] || die "${f} is missing: this system's base-files is damaged."
+    cp -a "${f}" "${snapshot}/"
+done
+
+log_info "Scenario 1 — aurion-base-files"
+apt_quiet install -y "$(deb aurion-base-files)"
+assert_aurion
+
+log_info "  reinstall base-files (a base-files update must not undo AURION)"
+apt_quiet install -y --reinstall base-files
+assert_aurion
+
+log_info "  reinstall aurion-base-files (upgrade path)"
+apt_quiet install -y --reinstall "$(deb aurion-base-files)"
+assert_aurion
+
+log_info "  remove"
+apt_quiet remove -y aurion-base-files
+assert_ubuntu_restored
+
+log_info "  install again, then purge"
+apt_quiet install -y "$(deb aurion-base-files)"
+apt_quiet purge -y aurion-base-files
+assert_ubuntu_restored
+check "aurion-base-files fully purged" test -z "$(dpkg-query -W -f='${Status}' aurion-base-files 2>/dev/null)"
+
+log_info "Scenario 2 — aurion-settings"
+apt_quiet install -y --no-install-recommends "$(deb aurion-settings)"
+check "SDDM greeter on Wayland" grep -qx 'DisplayServer=wayland' /etc/sddm.conf.d/10-aurion-wayland.conf
+check "kwin_wayland available for the greeter" test -x /usr/bin/kwin_wayland
+check "About-this-System name" grep -qx "Name=${AURION_NAME}" /etc/xdg/kcm-about-distrorc
+check "ksshaskpass environment is valid shell" sh -n /etc/xdg/plasma-workspace/env/aurion-ksshaskpass.sh
+apt_quiet purge -y aurion-settings
+check "settings removed by purge" test ! -e /etc/sddm.conf.d/10-aurion-wayland.conf -a ! -e /etc/xdg/kcm-about-distrorc
+
+log_info "Scenario 3 — aurion-desktop"
+desktop_debs=("$(deb aurion-desktop)" "$(deb aurion-base-files)" "$(deb aurion-settings)")
+plan="$(mktemp)"
+if apt-get install -s -y "${desktop_debs[@]}" >"${plan}" 2>&1; then
+    log_ok "aurion-desktop dependencies resolve on ${AURION_BASE_ID} ${AURION_BASE_VERSION} ($(grep -c '^Inst ' "${plan}") packages)"
+else
+    tail -n 20 "${plan}" >&2
+    log_error "aurion-desktop dependencies do not resolve"
+    failures=$((failures + 1))
+fi
+branding="$(awk '/^Inst / {print $2}' "${plan}" | grep -E "${BRANDING_RE}" || true)"
+check "no Kubuntu branding package pulled in${branding:+ (found: ${branding//$'\n'/ })}" test -z "${branding}"
+rm -f "${plan}"
+
+if [[ ${full} -eq 1 ]]; then
+    log_info "  full installation"
+    apt_quiet install -y "${desktop_debs[@]}"
+    assert_aurion
+    check "plasma-desktop installed" installed plasma-desktop
+    check "no Kubuntu branding installed" sh -c "! dpkg-query -W -f='\${Package} \${Status}\n' 2>/dev/null | awk '/ installed\$/ {print \$1}' | grep -Eq '${BRANDING_RE}'"
+fi
+
+echo
+if [[ ${failures} -eq 0 ]]; then
+    log_ok "All package lifecycle checks passed."
+    exit 0
+fi
+log_error "${failures} check(s) failed."
+exit 1

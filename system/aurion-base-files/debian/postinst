@@ -1,0 +1,19 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -e
+
+# Install the AURION versions of the /etc identification files (diverted by
+# preinst). Written to a temporary file and renamed, so the file is replaced
+# atomically. Local changes belong in /etc/issue.d/, which agetty also reads.
+case "${1}" in
+    configure)
+        for f in lsb-release issue issue.net; do
+            install -m 0644 "/usr/share/aurion-base-files/${f}" "/etc/${f}.aurion-new"
+            mv -f "/etc/${f}.aurion-new" "/etc/${f}"
+        done
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

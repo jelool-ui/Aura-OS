@@ -1,0 +1,3 @@
+usr/share/python-apt/templates/ubuntu.info usr/share/python-apt/templates/aurion.info
+usr/share/python-apt/templates/ubuntu.mirrors usr/share/python-apt/templates/aurion.mirrors
+usr/share/distro-info/ubuntu.csv usr/share/distro-info/aurion.csv

@@ -1,0 +1,24 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+# aurion.conf is copied next to debian/ by scripts/build-packages.sh.
+#
+# /usr/lib/os-release is shipped directly (not a conffile). The /etc files
+# are shipped under /usr/share/aurion-base-files/ and copied into /etc by
+# postinst: shipping them in /etc would make them conffiles of this package,
+# and dpkg would delete Ubuntu's restored files when this package is purged.
+
+AURION_CONF ?= aurion.conf
+PKG := debian/aurion-base-files
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	python3 generate-release-files.py --conf $(AURION_CONF) --out build
+
+override_dh_auto_install:
+	install -D -m 0644 build/os-release $(PKG)/usr/lib/os-release
+	install -D -m 0644 -t $(PKG)/usr/share/aurion-base-files build/lsb-release build/issue build/issue.net
+
+override_dh_auto_clean:
+	rm -rf build

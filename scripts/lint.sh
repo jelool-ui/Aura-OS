@@ -3,10 +3,12 @@
 #
 # AURION OS — static checks. Run locally before pushing; CI runs the same.
 #
-#   1. Bash syntax (bash -n) and ShellCheck on every shell script
+#   1. Shell syntax (bash -n / sh -n) and ShellCheck on every shell script,
+#      including extension-less ones (Debian maintainer scripts)
 #   2. yamllint on every YAML file
 #   3. JSON validity on every JSON file
-#   4. aurion.conf format
+#   4. Python syntax on every Python file
+#   5. aurion.conf format
 #
 # Exit codes: 0 = clean, 1 = at least one check failed.
 
@@ -29,20 +31,26 @@ list_files() {
 mapfile -t shell_files < <(
     {
         list_files '*.sh'
-        # Extension-less executables with a bash shebang.
+        # Extension-less files with a sh/bash shebang (Debian maintainer
+        # scripts, executables).
         list_files | while read -r f; do
-            [[ "${f}" == *.* ]] && continue
-            head -n1 "${f}" 2>/dev/null | grep -qE '^#!.*\bbash\b' && echo "${f}"
+            [[ "$(basename "${f}")" == *.* ]] && continue
+            head -n1 "${f}" 2>/dev/null | grep -qE '^#!.*\b(ba)?sh\b' && echo "${f}"
         done
     } | sort -u
 )
 mapfile -t yaml_files < <(list_files '*.yml' '*.yaml' '.yamllint')
 mapfile -t json_files < <(list_files '*.json')
+mapfile -t python_files < <(list_files '*.py')
 
 # --- Shell -------------------------------------------------------------------
 log_info "Shell scripts: ${#shell_files[@]}"
 for f in "${shell_files[@]}"; do
-    bash -n "${f}" || { log_error "bash -n: ${f}"; status=1; }
+    if head -n1 "${f}" | grep -qE '\bbash\b' || [[ "${f}" == *.sh ]]; then
+        bash -n "${f}" || { log_error "bash -n: ${f}"; status=1; }
+    else
+        sh -n "${f}" || { log_error "sh -n: ${f}"; status=1; }
+    fi
 done
 if [[ ${#shell_files[@]} -gt 0 ]]; then
     if have_command shellcheck; then
@@ -78,6 +86,14 @@ for f in "${json_files[@]}"; do
     python3 -m json.tool "${f}" >/dev/null || { log_error "invalid JSON: ${f}"; status=1; }
 done
 [[ ${#json_files[@]} -eq 0 ]] || log_ok "JSON"
+
+# --- Python ------------------------------------------------------------------
+log_info "Python files: ${#python_files[@]}"
+for f in "${python_files[@]}"; do
+    python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1])' "${f}" \
+        || { log_error "Python syntax: ${f}"; status=1; }
+done
+[[ ${#python_files[@]} -eq 0 ]] || log_ok "Python syntax"
 
 # --- Project configuration ---------------------------------------------------
 if (aurion_load_config) >/dev/null; then

@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# AURION OS — weekly check that aurion-desktop still mirrors kubuntu-desktop
+# (minus the Kubuntu branding listed in system/aurion-desktop/seeds/).
+
+name: Kubuntu drift
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    name: Compare seeds with kubuntu-desktop (Ubuntu 26.04)
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    timeout-minutes: 10
+    steps:
+      - name: Install tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates git python3
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check seeds
+        run: python3 system/aurion-desktop/kubuntu-seeds.py --check

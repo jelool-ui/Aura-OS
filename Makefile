@@ -2,10 +2,10 @@
 # AURION OS — developer entry points. `make help` lists targets.
 
 .DEFAULT_GOAL := help
-.PHONY: help env deps deps-all lint test check
+.PHONY: help env deps deps-all lint test check packages test-packages
 
 help: ## Show this help
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
 
 env: ## Audit the build host (OS, arch, disk, git)
 	./scripts/check-env.sh
@@ -23,3 +23,9 @@ test: ## Run the unit and functional test suite
 	python3 -m unittest discover -s tests -v
 
 check: env deps lint test ## Everything CI runs
+
+packages: ## Build the aurion-* .deb packages into out/debs (lintian included)
+	./scripts/build-packages.sh
+
+test-packages: ## DESTRUCTIVE lifecycle tests, disposable 26.04 system only (root)
+	./scripts/test-packages.sh --yes

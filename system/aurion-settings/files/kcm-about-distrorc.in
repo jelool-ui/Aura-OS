@@ -1,0 +1,5 @@
+# AURION OS: "About this System" (Info Center) identification.
+[General]
+Name=@AURION_NAME@
+Website=@AURION_HOME_URL@
+UseOSReleaseVersion=true

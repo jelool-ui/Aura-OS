@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# AURION OS — build the aurion-* Debian packages.
+#
+# Every directory <module>/<package>/ that contains debian/control is a
+# source package. Each one is copied to build/pkg/<package>/ together with
+# aurion.conf (the single source of truth it is generated from), built as a
+# binary package without root (dpkg-buildpackage -b, Rules-Requires-Root: no)
+# and checked with lintian. Resulting .deb files are collected in out/debs/.
+#
+# Exit codes: 0 = all built and lintian-clean, 1 = build or lintian failure,
+#             2 = usage error.
+
+set -Eeuo pipefail
+
+# shellcheck source=scripts/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+
+MODULES=(system desktop branding installer applications)
+BUILD_DIR="${AURION_ROOT}/build/pkg"
+OUT_DIR="${AURION_ROOT}/out/debs"
+run_lintian=1
+selected=()
+
+usage() {
+    cat <<EOF
+Usage: $(basename "$0") [OPTIONS] [PACKAGE...]
+
+Build the AURION OS source packages (all of them, or only those named).
+
+Options:
+  -l, --list         List source packages and exit.
+      --no-lintian   Skip the lintian check.
+  -h, --help         Show this help and exit.
+
+Output: ${OUT_DIR}
+EOF
+}
+
+# Print "<name> <path>" for every source package, sorted by name.
+find_packages() {
+    local module control dir
+    for module in "${MODULES[@]}"; do
+        [[ -d "${AURION_ROOT}/${module}" ]] || continue
+        while IFS= read -r control; do
+            dir="$(dirname "$(dirname "${control}")")"
+            printf '%s %s\n' "$(basename "${dir}")" "${dir}"
+        done < <(find "${AURION_ROOT}/${module}" -mindepth 3 -maxdepth 3 -path '*/debian/control')
+    done | sort
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -l | --list)
+            find_packages | awk '{print $1}'
+            exit 0
+            ;;
+        --no-lintian) run_lintian=0; shift ;;
+        -h | --help) usage; exit 0 ;;
+        -*) log_error "Unknown option: $1"; usage >&2; exit 2 ;;
+        *) selected+=("$1"); shift ;;
+    esac
+done
+
+for tool in dpkg-buildpackage dh python3; do
+    have_command "${tool}" || die "${tool} not found: run scripts/check-deps.sh --profile packaging --install"
+done
+if [[ ${run_lintian} -eq 1 ]]; then
+    have_command lintian || die "lintian not found: run scripts/check-deps.sh --profile packaging --install"
+fi
+
+mapfile -t packages < <(find_packages)
+[[ ${#packages[@]} -gt 0 ]] || die "No source package found."
+
+if [[ ${#selected[@]} -gt 0 ]]; then
+    filtered=()
+    for name in "${selected[@]}"; do
+        match="$(printf '%s\n' "${packages[@]}" | awk -v n="${name}" '$1 == n')"
+        [[ -n "${match}" ]] || { log_error "Unknown package: ${name}"; exit 2; }
+        filtered+=("${match}")
+    done
+    packages=("${filtered[@]}")
+fi
+
+mkdir -p "${BUILD_DIR}" "${OUT_DIR}"
+export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "${AURION_ROOT}" log -1 --format=%ct 2>/dev/null || date +%s)}"
+status=0
+
+for entry in "${packages[@]}"; do
+    name="${entry%% *}"
+    src="${entry#* }"
+    stage="${BUILD_DIR:?}/${name:?}"
+    log_info "Building ${name} (${src#"${AURION_ROOT}/"})"
+
+    rm -rf -- "${stage}"
+    cp -a "${src}" "${stage}"
+    cp "${AURION_ROOT}/aurion.conf" "${stage}/aurion.conf"
+    find "${BUILD_DIR}" -maxdepth 1 -type f -name "${name}_*" -delete
+
+    log_file="${BUILD_DIR}/${name}.build.log"
+    if ! (cd "${stage}" && dpkg-buildpackage -b --no-sign) >"${log_file}" 2>&1; then
+        log_error "${name}: build failed (log: ${log_file#"${AURION_ROOT}/"})"
+        tail -n 20 "${log_file}" >&2
+        status=1
+        continue
+    fi
+
+    changes=("${BUILD_DIR}/${name}"_*.changes)
+    # The .changes "Files:" section lists exactly what this build produced.
+    mapfile -t debs < <(awk '/^Files:/ {f = 1; next} /^[^ ]/ {f = 0} f && $NF ~ /\.deb$/ {print $NF}' "${changes[0]}")
+    if [[ ${run_lintian} -eq 1 ]]; then
+        # Errors and warnings fail the build; overrides must be justified in
+        # debian/<package>.lintian-overrides.
+        if lintian --fail-on error,warning --info "${changes[0]}"; then
+            log_ok "${name}: lintian clean"
+        else
+            log_error "${name}: lintian reported errors or warnings"
+            status=1
+        fi
+    fi
+    for deb in "${debs[@]}"; do
+        cp "${BUILD_DIR}/${deb}" "${OUT_DIR}/"
+        log_ok "  ${deb}"
+    done
+done
+
+echo
+if [[ ${status} -eq 0 ]]; then
+    log_ok "${#packages[@]} source package(s) built in ${OUT_DIR#"${AURION_ROOT}/"}."
+else
+    log_error "Package build failed."
+fi
+exit "${status}"
