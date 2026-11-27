@@ -93,6 +93,10 @@ class TestBuildScript(unittest.TestCase):
     def test_initramfs_is_checked_for_casper(self) -> None:
         self.assertIn("lsinitramfs", self.text)
         self.assertIn("scripts/casper", self.text)
+        # The boot splash must be complete in the initramfs (links to
+        # ../spinner/ made Plymouth fall back to text at boot).
+        self.assertIn("usr/share/plymouth/themes/aurion/lock.png$", self.text)
+        self.assertIn("contains links in the initramfs", self.text)
 
     def test_services_do_not_start_in_chroot(self) -> None:
         self.assertIn("policy-rc.d", self.text)

@@ -50,7 +50,7 @@ Ne seront **pas** installés : `kubuntu-desktop` et ses paquets de marque
 |---|---|
 | `core` | git 2.53.0, bash 5.3, python3 3.14.3, jq 1.8.1 |
 | `lint` | shellcheck 0.11.0, yamllint 1.37.1 (+ actionlint 1.7.7 en CI via `go install`) |
-| `packaging` | dpkg-dev 1.23.7, devscripts 2.26.7, debhelper 13.31, lintian 2.129.0, fakeroot 1.37.2 |
+| `packaging` | dpkg-dev 1.23.7, devscripts 2.26.7, debhelper 13.31, lintian 2.129.0, fakeroot 1.37.2, librsvg2-bin, plymouth-theme-spinner (construction d'`aurion-branding`) |
 | `desktop` | cmake 4.2.3, g++ 15.2, ninja-build 1.13.2, pkg-config 2.5.1, clang-format 21.1.6, qt6-base-dev / qt6-declarative-dev / qt6-declarative-dev-tools / qml6-module-qttest 6.10.2, extra-cmake-modules / kpackagetool6 / libkirigami-dev / libkf6{config,coreaddons,i18n}-dev 6.24.0, libplasma-dev 6.6.7 |
 | `iso` | debootstrap 1.0.142, squashfs-tools 4.7.5, xorriso 1.5.6, grub2-common / grub-pc-bin / grub-efi-amd64-bin 2.14, grub-efi-amd64-signed 1.215+2.14, shim-signed 15.8, mtools 4.0.49, dosfstools 4.2 |
 | `vm` | qemu-system-x86 / qemu-utils 10.2.1, ovmf 2025.11 |

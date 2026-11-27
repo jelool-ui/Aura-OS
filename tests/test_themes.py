@@ -204,6 +204,20 @@ class TestPlymouth(unittest.TestCase):
             ET.fromstring(self.files[name].split("?>", 1)[-1])
         self.assertNotEqual(self.files[frames[0]], self.files[frames[1]], "frames must animate")
 
+    def test_theme_is_self_contained(self) -> None:
+        # The initramfs hook copies only the theme directory: a link to
+        # ../spinner/ was broken at boot and Plymouth fell back to text
+        # (found by booting the ISO). The images must be real files.
+        debian = ROOT / "branding" / "aurion-branding" / "debian"
+        links = [line for line in (debian / "aurion-branding.links").read_text().splitlines()
+                 if line.strip() and not line.startswith("#")]
+        self.assertFalse([line for line in links if "plymouth" in line], links)
+        rules = (debian / "rules").read_text()
+        for image in ("bullet", "capslock", "entry", "keyboard", "keymap-render", "lock"):
+            self.assertRegex(rules, rf"SPINNER_IMAGES :=.*\b{image}\b")
+        self.assertIn("readlink -f", rules)
+        self.assertIn("plymouth-theme-spinner", (debian / "control").read_text().split("Package:")[0])
+
     def test_cli_writes_files(self) -> None:
         out = Path(tempfile.mkdtemp())
         try:

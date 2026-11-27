@@ -63,8 +63,12 @@ Les scripts sont en Python standard et leur sortie est déterministe.
 | `/usr/share/plymouth/themes/aurion/` | Écran de démarrage, enregistré comme `default.plymouth` (priorité 150, au-dessus de `bgrt` d'Ubuntu à 110), initramfs régénéré par trigger |
 
 La boîte de saisie du mot de passe au démarrage (disque chiffré) réutilise les
-images neutres de `plymouth-theme-spinner`, avec les mêmes comportements que
-sous Ubuntu, y compris l'affichage de la disposition du clavier.
+images neutres de `plymouth-theme-spinner` (GPL-2+), copiées dans le thème à la
+construction du paquet, avec les mêmes comportements que sous Ubuntu, y compris
+l'affichage de la disposition du clavier. Ce sont de vrais fichiers et non des
+liens : l'initramfs ne contient que le dossier du thème, et des liens vers
+`../spinner/` y étaient cassés (Plymouth repassait en mode texte au démarrage,
+constaté en phase 6 en démarrant l'ISO).
 
 Vérifié dans un système 26.04 : installation, thème Plymouth par défaut,
 fichiers présents, puis restitution du thème précédent à la suppression. Le

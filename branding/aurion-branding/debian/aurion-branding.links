@@ -1,6 +1,3 @@
-usr/share/plymouth/themes/spinner/bullet.png usr/share/plymouth/themes/aurion/bullet.png
-usr/share/plymouth/themes/spinner/capslock.png usr/share/plymouth/themes/aurion/capslock.png
-usr/share/plymouth/themes/spinner/entry.png usr/share/plymouth/themes/aurion/entry.png
-usr/share/plymouth/themes/spinner/keyboard.png usr/share/plymouth/themes/aurion/keyboard.png
-usr/share/plymouth/themes/spinner/keymap-render.png usr/share/plymouth/themes/aurion/keymap-render.png
-usr/share/plymouth/themes/spinner/lock.png usr/share/plymouth/themes/aurion/lock.png
+# No links: the Plymouth theme must not point to ../spinner/ because the
+# initramfs hook copies only the theme's own directory (the splash failed at
+# boot with broken links). debian/rules copies those images instead.

@@ -24,6 +24,12 @@ projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 - Workflow `ISO` (manuel et hebdomadaire) : construction et tests de
   démarrage avec KVM, captures et ISO en artefacts.
 
+### Corrigé — phase 6
+- `aurion-branding` : l'écran de démarrage AURION ne s'affichait pas (Plymouth
+  passait en mode texte) car le thème pointait par des liens vers les images
+  de `spinner`, absentes de l'initramfs ; ces images sont maintenant copiées
+  dans le thème.
+
 ### Ajouté — phase 5 (bureau)
 - Paquet `aurion-look-and-feel` 0.1.0 : thèmes globaux « AURION » et
   « AURION Light » ; panneau flottant en bas avec le lanceur (icône AURION)

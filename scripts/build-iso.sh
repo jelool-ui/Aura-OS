@@ -192,11 +192,21 @@ configure() {
         || { tail -n 20 "${WORK}/initramfs.log" >&2; die "update-initramfs failed"; }
     local initrd
     initrd="$(cd "${CHROOT}" && find boot -maxdepth 1 -name 'initrd.img-*' | sort -V | tail -n1)"
-    in_chroot lsinitramfs "/${initrd}" | grep -q '^scripts/casper$' \
+    local listing
+    listing="$(in_chroot lsinitramfs -l "/${initrd}")"
+    grep -q ' scripts/casper$' <<<"${listing}" \
         || die "the initramfs does not contain casper (live boot would fail)"
-    in_chroot lsinitramfs "/${initrd}" | grep -q 'casper.conf$' \
+    grep -q 'casper.conf$' <<<"${listing}" \
         || die "the initramfs does not contain casper.conf"
-    log_ok "initramfs with casper and casper.conf"
+    # Plymouth starts in the initramfs: its theme must be complete there (a
+    # link out of the theme directory is not followed and the splash falls
+    # back to text).
+    grep -q ' usr/share/plymouth/themes/aurion/lock.png$' <<<"${listing}" \
+        || die "the initramfs does not contain the AURION boot splash"
+    if grep -E '^l.* usr/share/plymouth/themes/aurion/' <<<"${listing}" >&2; then
+        die "the boot splash theme contains links in the initramfs"
+    fi
+    log_ok "initramfs with casper, casper.conf and the AURION boot splash"
 }
 
 # --- 4. Live filesystem ----------------------------------------------------------

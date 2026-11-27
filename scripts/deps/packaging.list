@@ -8,3 +8,4 @@ lintian|lintian|Debian package policy checker
 fakeroot|fakeroot|Root-less package builds
 -|build-essential|Implicit build dependency required by dpkg-buildpackage
 rsvg-convert|librsvg2-bin|Render SVG artwork to PNG (aurion-branding)
+-|plymouth-theme-spinner|Boot splash password-dialog images (aurion-branding build)

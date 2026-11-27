@@ -10,6 +10,11 @@ PKG := debian/aurion-branding
 ICON_SIZES := 16 22 24 32 48 64 128 256
 WALLPAPER := $(PKG)/usr/share/wallpapers/Aurion
 PLYMOUTH := $(PKG)/usr/share/plymouth/themes/aurion
+# Password-dialog images of plymouth-theme-spinner (GPL-2+), copied as real
+# files: the initramfs hook copies only the theme's own directory, so links
+# to ../spinner/ would be broken at boot and the splash would not start.
+SPINNER := /usr/share/plymouth/themes/spinner
+SPINNER_IMAGES := bullet capslock entry keyboard keymap-render lock
 
 %:
 	dh $@
@@ -37,6 +42,8 @@ override_dh_auto_install:
 	install -D -m 0644 build/screenshot.png $(WALLPAPER)/contents/screenshot.png
 	install -D -m 0644 -t $(PLYMOUTH) build/plymouth/aurion.plymouth build/plymouth/watermark.png \
 	    build/plymouth/throbber-*.png
+	set -e; for image in $(SPINNER_IMAGES); do \
+	    install -m 0644 "$$(readlink -f $(SPINNER)/$$image.png)" $(PLYMOUTH)/$$image.png; done
 
 override_dh_auto_clean:
 	rm -rf build

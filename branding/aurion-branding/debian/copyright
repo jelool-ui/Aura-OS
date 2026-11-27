@@ -14,6 +14,14 @@ Comment: The logo, the wallpapers and the boot splash images (generated from
  branding/logo and branding/palette of the AURION OS repository, staged as
  shared/ at build time) are licensed under CC-BY-SA-4.0. The licence covers
  the artwork; the name and logo "AURION OS" identify the project.
+ .
+ The six password-dialog images of the boot splash (bullet, capslock,
+ entry, keyboard, keymap-render and lock.png in
+ /usr/share/plymouth/themes/aurion) are copied at build time from
+ plymouth-theme-spinner: Copyright 2006-2008 Red Hat, Inc., 2007-2008 Ray
+ Strode, 2003 University of Southern California, 2003 Charlie Brej; licensed
+ under GPL-2+ (see /usr/share/common-licenses/GPL-2) and redistributed here
+ under GPL-3+, as GPL-2+ permits.
 
 License: GPL-3+
  This program is free software: you can redistribute it and/or modify
