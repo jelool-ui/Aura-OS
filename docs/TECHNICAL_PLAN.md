@@ -130,13 +130,16 @@ ISO uniquement : casper, calamares, aurion-calamares-settings, linux-generic,
 |---|---|---|---|
 | 1 | Génération des ressources | `python3 branding/tools/generate.py --out build/generated` | `.colors`, SVG recolorés, `theme.qml` de tokens |
 | 2 | Paquets | `scripts/build-packages.sh` : `dpkg-buildpackage -us -uc -b` puis `lintian` pour chaque paquet source | `out/debs/*.deb` |
-| 3 | Dépôt local | `apt-ftparchive` (signature GPG en CI uniquement) | `out/repo/` |
-| 4 | Rootfs | `debootstrap resolute` ; chroot : `apt install aurion-desktop linux-generic casper calamares aurion-calamares-settings` ; configuration de la locale, `casper.conf`, nettoyage (`apt clean`, `machine-id` vide) | `build/chroot/` |
-| 5 | Image live | `mksquashfs` (zstd), `filesystem.manifest`, `filesystem.manifest-remove`, `filesystem.size`, noyau et initrd dans `casper/` | `build/iso/casper/` |
-| 6 | Démarrage | BIOS : `grub-mkstandalone -O i386-pc` (El Torito) ; UEFI : `shimx64.efi.signed` → `EFI/BOOT/BOOTX64.EFI`, `grubx64.efi.signed`, configuration dans `EFI/ubuntu/grub.cfg` (préfixe intégré au GRUB signé) ; `efi.img` via `mkfs.vfat` + `mcopy` | `build/iso/{boot,EFI}` |
-| 7 | ISO | `xorriso -as mkisofs` hybride MBR + GPT/EFI ; `SHA256SUMS` | `out/aurion-<version>-amd64.iso` |
+| 3 | Dépôt local | `apt-ftparchive` sur `out/debs/` (non signé, utilisé uniquement pendant le build ; dépôt signé en phase 8) | `build/iso/repo/` |
+| 4 | Rootfs | `debootstrap resolute` ; chroot : `installer/iso/packages.list` (`linux-generic`, `casper`, `aurion-desktop`, applications), services bloqués par `policy-rc.d` ; `casper.conf`, nettoyage (`apt clean`, `machine-id` vide), initramfs avec casper vérifié par `lsinitramfs` | `build/iso/chroot/` |
+| 5 | Image live | `mksquashfs` (zstd), `filesystem.manifest`, `filesystem.size`, noyau et initrd dans `casper/`, `.disk/info` | `build/iso/image/casper/` |
+| 6 | Démarrage | BIOS : `grub-mkimage -O i386-pc-eltorito` + modules ; UEFI : `shimx64.efi.signed.latest` → `EFI/boot/bootx64.efi`, `mmx64.efi`, `gcdx64.efi.signed` → `grubx64.efi` (GRUB pour CD signé, trouve `/boot/grub/grub.cfg` via `/.disk/info`) ; `efi.img` via `mkfs.vfat` + `mcopy` | `build/iso/image/{boot,EFI}` |
+| 7 | ISO | `md5sum.txt` (pour `casper-md5check`), `xorriso -as mkisofs` hybride MBR + GPT avec partition EFI ajoutée ; `.sha256` | `out/aurion-<version>-amd64.iso` |
 
-`scripts/build-iso.sh` enchaîne les étapes 4 à 7 et est idempotent. Les
+`filesystem.manifest-remove` (paquets live retirés après installation) sera
+produit en phase 7 avec Calamares.
+
+`scripts/build-iso.sh` enchaîne les étapes 3 à 7 et repart d'un répertoire de travail vide à chaque build. Les
 versions des paquets installés sont enregistrées (`filesystem.manifest`) pour
 la traçabilité. Pour la reproductibilité : `SOURCE_DATE_EPOCH` fixé, et
 possibilité de figer l'archive à une date avec `snapshot.ubuntu.com`.

@@ -1,17 +1,16 @@
 # Guide de build et de vérification
 
-État en phase 5 : vérifications, génération de l'identité visuelle, construction
-et tests des sept paquets `aurion-*` (identité, bureau, écran de connexion).
-La construction de l'ISO sera documentée ici lorsqu'elle existera réellement
-(phase 6).
+État en phase 6 : vérifications, génération de l'identité visuelle,
+construction et tests des sept paquets `aurion-*`, construction de l'image live
+amorçable (BIOS, UEFI, Secure Boot) et tests de démarrage dans QEMU.
 
 ## Hôte de référence
 
 - Ubuntu 26.04 LTS, amd64, natif ou conteneur `ubuntu:26.04` (un autre hôte
   Debian/Ubuntu fonctionne pour les vérifications, avec un avertissement ; le
-  build de l'ISO exigera 26.04).
-- 5 Gio libres minimum pour le dépôt, **30 Gio recommandés** pour les futurs
-  builds d'ISO, 4 Gio de RAM.
+  build de l'ISO exige 26.04, root et un conteneur `--privileged`).
+- 5 Gio libres minimum pour le dépôt, **30 Gio recommandés** pour les builds
+  d'ISO (≈ 15 Gio utilisés), 4 Gio de RAM (8 Gio pour les tests en VM).
 
 ## Commandes disponibles
 
@@ -26,6 +25,8 @@ La construction de l'ISO sera documentée ici lorsqu'elle existera réellement
 | `make check` | `env` + `deps` + `lint` + `test` (identique au job principal de la CI) |
 | `make packages` / `./scripts/build-packages.sh [PAQUET…]` | Construit les paquets `aurion-*` dans `out/debs/`, avec lintian |
 | `make test-packages` / `./scripts/test-packages.sh --yes [--full]` | **Destructif** : tests d'installation, mise à jour, suppression et purge (système 26.04 jetable, root) |
+| `make iso` / `sudo ./scripts/build-iso.sh` | Construit `out/aurion-<version>-amd64.iso` à partir de `out/debs/` et de l'archive Ubuntu (root, 26.04) |
+| `make test-iso` / `python3 scripts/test-iso.py --iso … --mode uefi\|secureboot\|bios` | Démarre l'ISO dans QEMU et vérifie la session live Plasma Wayland |
 
 ## Profils de dépendances
 
@@ -144,6 +145,40 @@ Rendre un SVG en PNG (paquet `librsvg2-bin`, profil `packaging`) :
 rsvg-convert build/wallpapers/dark/3840x2160.svg -o build/wallpaper-dark.png
 ```
 
+## Image ISO
+
+Détails de l'image, de la chaîne de démarrage et des vérifications :
+[`installer/README.md`](../installer/README.md). Séquence complète sur un hôte
+Ubuntu 26.04 :
+
+```bash
+./scripts/check-deps.sh --profile packaging --profile iso --profile vm --install
+```
+
+```bash
+./scripts/build-packages.sh
+```
+
+```bash
+sudo ./scripts/build-iso.sh
+```
+
+```bash
+make test-iso
+```
+
+Depuis un autre hôte, construire dans un conteneur 26.04 privilégié (accès aux
+périphériques loop et aux montages du chroot) :
+
+```bash
+docker run --rm --privileged -v "$PWD:/src" -w /src ubuntu:26.04 bash -c './scripts/check-deps.sh --profile packaging --profile iso --install && ./scripts/build-packages.sh && ./scripts/build-iso.sh'
+```
+
+`build-iso.sh` travaille dans `build/iso/` (recréé à chaque build, supprimé après succès sauf avec `--keep`,
+uniquement s'il porte le marqueur créé par le script). Les tests de démarrage
+utilisent KVM s'il est disponible (≈ 2 min par mode), sinon l'émulation TCG
+(10 à 15 min par mode, processeur `Nehalem-v2` émulé).
+
 ## Intégration continue
 
 Le workflow `Validate` (`.github/workflows/validate.yml`) s'exécute sur chaque
@@ -153,5 +188,9 @@ conteneur `ubuntu:26.04` et lance les mêmes étapes que `make check`, plus
 `check-deps.sh --profile all --available` et une recherche de fichiers secrets
 suivis. Le job `packages` (conteneur `ubuntu:26.04`) construit les paquets,
 exécute lintian et les tests de cycle de vie, puis publie les `.deb` comme
-artefact `aurion-debs`. Un job exécute actionlint. Le workflow hebdomadaire
+artefact `aurion-debs`. Un job exécute actionlint. Le workflow `ISO`
+(`.github/workflows/iso.yml`, manuel et hebdomadaire) construit l'ISO dans un
+conteneur `ubuntu:26.04` privilégié, la démarre avec KVM en modes UEFI,
+Secure Boot et BIOS, puis publie les captures d'écran et l'ISO (conservée
+3 jours) comme artefacts. Le workflow hebdomadaire
 `Kubuntu drift` compare `aurion-desktop` à `kubuntu-desktop`.

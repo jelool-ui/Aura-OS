@@ -85,6 +85,11 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("gcdx64.efi.signed", self.text)
         self.assertNotRegex(self.text, r"sbsign|grub-mkstandalone -O x86_64-efi")
 
+    def test_md5sum_for_casper_md5check(self) -> None:
+        # casper-md5check.service fails without md5sum.txt (found in QEMU).
+        self.assertIn("md5sum.txt", self.text)
+        self.assertIn("! -path ./boot/grub/i386-pc/eltorito.img", self.text)
+
     def test_initramfs_is_checked_for_casper(self) -> None:
         self.assertIn("lsinitramfs", self.text)
         self.assertIn("scripts/casper", self.text)
@@ -112,7 +117,6 @@ class TestQemuHelpers(unittest.TestCase):
         self.assertEqual(zlib.decompress(idat), b"\x00" + bytes([255, 0, 0, 0, 0, 255]))
 
     def test_serial_markers(self) -> None:
-        self.assertTrue(tool.SECURE_BOOT_ON.search("[    0.000000] secureboot: Secure boot enabled"))
         # Real systemd/agetty output: OSC 3008 and DCS sequences around the banner.
         raw = ("\x1b]3008;start=1;user=root\x1b\\AURION OS 0.1.0 aurion ttyS0\x1bP+q6E616D65\x1b\\"
                "\r\n\r\naurion login: ")
@@ -133,6 +137,20 @@ class TestQemuHelpers(unittest.TestCase):
         self.assertIsNone(tool.parse_check("no check line here"))
         self.assertIn("graphical.target", tool.GUEST_CHECK)
         self.assertIn("kwin_wayland", tool.GUEST_CHECK)
+        self.assertIn("SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c", tool.GUEST_CHECK)
+        # A crashed and restarted plasmashell must still fail the test.
+        self.assertIn("coredumpctl list", tool.GUEST_CHECK)
+        self.assertIn("systemctl --failed", tool.GUEST_CHECK)
+
+    def test_qemu_command(self) -> None:
+        import argparse
+        args = argparse.Namespace(iso=Path("a.iso"), mode="bios", memory=4096, cpus=2, tcg_cpu=tool.TCG_CPU)
+        command = tool.qemu_command(args, Path("/nonexistent"), Path("q.sock"), Path("s.sock"))
+        cpu = command[command.index("-cpu") + 1]
+        self.assertIn(cpu, ("host", tool.TCG_CPU))
+        self.assertNotEqual(tool.TCG_CPU, "max")
+        self.assertIn("virtio-vga", command)
+        self.assertNotIn("pflash", " ".join(command))
 
     def test_secure_boot_firmware_has_microsoft_keys(self) -> None:
         code, variables = tool.FIRMWARE["secureboot"]

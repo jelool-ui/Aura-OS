@@ -2,7 +2,9 @@
 # AURION OS — developer entry points. `make help` lists targets.
 
 .DEFAULT_GOAL := help
-.PHONY: help env deps deps-all lint test check packages test-packages
+AURION_VERSION := $(shell sed -n 's/^AURION_VERSION="\(.*\)"$$/\1/p' aurion.conf)
+ISO ?= out/aurion-$(AURION_VERSION)-amd64.iso
+.PHONY: help env deps deps-all lint test check packages test-packages iso test-iso
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -29,3 +31,11 @@ packages: ## Build the aurion-* .deb packages into out/debs (lintian included)
 
 test-packages: ## DESTRUCTIVE lifecycle tests, disposable 26.04 system only (root)
 	./scripts/test-packages.sh --yes
+
+iso: ## Build the live ISO into out/ (root, Ubuntu 26.04, run `make packages` first)
+	./scripts/build-iso.sh
+
+test-iso: ## Boot the ISO (ISO=path) in QEMU (UEFI, Secure Boot, BIOS) and check the live desktop
+	for mode in uefi secureboot bios; do \
+	    python3 scripts/test-iso.py --iso $(ISO) --mode $$mode || exit 1; \
+	done

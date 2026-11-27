@@ -7,6 +7,23 @@ projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté — phase 6 (image ISO)
+- `scripts/build-iso.sh` : image live hybride amd64 construite depuis
+  l'archive Ubuntu 26.04 et les paquets `aurion-*` (dépôt local), avec casper
+  et squashfs zstd ; démarrage BIOS (GRUB El Torito) et UEFI avec shim signé
+  Microsoft et GRUB signé Canonical, donc compatible Secure Boot ;
+  `md5sum.txt` vérifié au démarrage ; somme SHA-256.
+- `installer/iso/` : liste des paquets live, `casper.conf` (utilisateur
+  `aurion`), menu GRUB AURION.
+- `aurion-settings` : script casper qui désactive, dans la session live
+  uniquement, le verrouillage et la mise en veille de l'écran, la mise en
+  veille, Baloo, KWallet et les notifications de mises à jour.
+- `scripts/test-iso.py` : démarrage de l'ISO dans QEMU en modes BIOS, UEFI et
+  Secure Boot, avec vérification de la session live Plasma Wayland ;
+  `make iso` et `make test-iso`.
+- Workflow `ISO` (manuel et hebdomadaire) : construction et tests de
+  démarrage avec KVM, captures et ISO en artefacts.
+
 ### Ajouté — phase 5 (bureau)
 - Paquet `aurion-look-and-feel` 0.1.0 : thèmes globaux « AURION » et
   « AURION Light » ; panneau flottant en bas avec le lanceur (icône AURION)

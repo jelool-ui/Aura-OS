@@ -10,10 +10,10 @@ To get logs without changing the image, the test drives the GRUB menu like a
 user would: it presses Up (harmless before GRUB, and it stops GRUB's countdown
 on the first entry), then edits that entry to append "console=ttyS0" to the
 kernel command line, and boots it with Ctrl+X. Then:
-  - the serial log must show the kernel, casper and the AURION OS login
-    banner; with --mode secureboot also "Secure boot enabled" (kernel
-    message), which proves that shim, GRUB and the kernel passed the
-    firmware's signature checks;
+  - the serial log must show casper and the AURION OS login banner;
+  - with --mode secureboot, the firmware's SecureBoot EFI variable must be 1
+    in the running system: the firmware enforced signatures on shim, GRUB
+    and the kernel (an unsigned one would not have started);
   - the test logs in as the live user on the serial console and checks that
     graphical.target and SDDM are active, that KWin (Wayland) and the Plasma
     shell run for the live user and that the session type is "wayland".
@@ -48,6 +48,10 @@ FIRMWARE = {
 # CSI sequences, OSC/DCS strings (terminated by BEL or ESC \), other ESC x.
 ANSI = re.compile(r"\x1b(\[[0-9;?=]*[A-Za-z]|\][^\x07\x1b]*(\x07|\x1b\\)|P[^\x1b]*\x1b\\|.)")
 LIVE_USER = "aurion"
+# Without KVM, "-cpu max" exposes AVX/AVX2 emulated by TCG; Mesa llvmpipe JIT
+# code built for it crashed plasmashell (SIGSEGV in libgallium). A fixed
+# x86-64-v2 model keeps software rendering on well-emulated instructions.
+TCG_CPU = "Nehalem-v2"
 # Run in the live system over the serial console after logging in as the live
 # user; prints one line that check_line() parses.
 GUEST_CHECK = (
@@ -55,9 +59,16 @@ GUEST_CHECK = (
     " graphical=$(systemctl is-active graphical.target)"
     " dm=$(systemctl is-active display-manager)"
     " failed=$(systemctl --failed --no-legend --plain | awk '{print $1}' | paste -sd, -)"
+    " kernel=$(uname -r)"
+    " efi=$(test -d /sys/firmware/efi && echo 1 || echo 0)"
+    " sb=$(od -An -tu1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null"
+    " | awk '{print $NF}')"
+    " dpms=$(cat /sys/class/drm/card*-*/dpms 2>/dev/null | paste -sd, -)"
     " kwin=$(pgrep -u aurion -c -x kwin_wayland)"
     " shell=$(pgrep -u aurion -c -x plasmashell)"
     " locker=$(pgrep -u aurion -c kscreenlocker)"
+    " crashes=$(coredumpctl list --no-legend --no-pager -q 2>/dev/null"
+    " | awk '{n=split($10,p,\"/\"); print p[n]}' | paste -sd, -)"
     " os=$(. /etc/os-release; echo $ID)"
     " types=$(for s in $(loginctl list-sessions --no-legend | awk '{print $1}');"
     " do loginctl show-session $s -p Name -p Type --value | paste -sd: ; done | paste -sd, -)"
@@ -65,7 +76,6 @@ GUEST_CHECK = (
 )
 CHECK_LINE = re.compile(r"^AURION-CHECK (.*) END\s*$", re.M)
 LOGIN_PROMPT = re.compile(r"^\S+ login:\s*$", re.M)
-SECURE_BOOT_ON = re.compile(r"Secure boot enabled")
 KERNEL_ARGS = " console=ttyS0,115200"
 # Lines between "setparams" (cursor start) and "linux" in GRUB's editor.
 LINUX_LINE_OFFSET = 3
@@ -230,7 +240,7 @@ def qemu_command(args: argparse.Namespace, work: Path, qmp: Path, serial_socket:
         machine += ",smm=on"
     command = [
         "qemu-system-x86_64", "-machine", f"{machine},accel={accel}", "-m", str(args.memory),
-        "-smp", str(args.cpus), "-cpu", "max" if accel == "tcg" else "host",
+        "-smp", str(args.cpus), "-cpu", "host" if accel == "kvm" else args.tcg_cpu,
         "-drive", f"file={args.iso},media=cdrom,readonly=on,if=none,id=cd",
         "-device", "ide-cd,drive=cd,bootindex=0" if args.mode == "bios" else "ide-cd,drive=cd,bootindex=0,bus=ide.0",
         "-vga", "none", "-device", "virtio-vga", "-display", "none",
@@ -259,6 +269,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--desktop-wait", type=int, default=180, help="seconds after graphical.target before the final screenshot")
     parser.add_argument("--memory", type=int, default=4096)
     parser.add_argument("--cpus", type=int, default=4)
+    parser.add_argument("--tcg-cpu", default=TCG_CPU,
+                        help="CPU model when KVM is unavailable (default: %(default)s)")
     args = parser.parse_args(argv)
 
     if not args.iso.is_file():
@@ -328,11 +340,8 @@ def main(argv: list[str] | None = None) -> int:
             time.sleep(5)
         results["boot reached the login prompt (serial console)"] = reached
         text = serial.text()
-        results["kernel booted (Linux version on serial)"] = "Linux version" in text
         results["casper live boot"] = "casper" in text.lower()
         results["AURION OS console banner (/etc/issue)"] = "AURION OS" in text
-        if args.mode == "secureboot":
-            results["Secure Boot enforced (kernel: Secure boot enabled)"] = bool(SECURE_BOOT_ON.search(text))
         if reached:
             print(f"[{args.mode}] login prompt after {int(time.monotonic() - boot)} s", flush=True)
             # 4. Let the live session start, then look at the screen.
@@ -353,10 +362,24 @@ def main(argv: list[str] | None = None) -> int:
             check = parse_check(serial.text()[mark:]) or {}
             print(f"[{args.mode}] live system: {check}", flush=True)
             sessions = check.get("types", "")
+            results["Linux kernel running"] = bool(check.get("kernel"))
+            if args.mode == "secureboot":
+                results["booted in UEFI mode"] = check.get("efi") == "1"
+                # EFI variable SecureBoot = 1: the firmware enforced signatures
+                # on shim, GRUB and the kernel during this boot.
+                results["Secure Boot enabled (EFI SecureBoot variable = 1)"] = check.get("sb") == "1"
+            elif args.mode == "uefi":
+                # OVMF without Secure Boot support may not define the variable.
+                results["booted in UEFI mode, Secure Boot off"] = (
+                    check.get("efi") == "1" and check.get("sb") in ("", "0"))
+            else:
+                results["booted in legacy BIOS mode (no EFI runtime)"] = check.get("efi") == "0"
             results["graphical.target active"] = check.get("graphical") == "active"
             results["display manager (SDDM) active"] = check.get("dm") == "active"
-            if check.get("failed"):
-                print(f"[{args.mode}] note: failed units: {check['failed']}", flush=True)
+            results["no failed systemd unit"] = not check.get("failed")
+            # A crashed plasmashell is restarted by systemd, so "running" alone
+            # would hide it: the journal must hold no core dump.
+            results["no crashed process (coredumpctl)"] = not check.get("crashes")
             results["live system is AURION OS (os-release ID=aurion)"] = check.get("os") == "aurion"
             results["KWin Wayland compositor running for the live user"] = check.get("kwin", "0") not in ("", "0")
             results["Plasma shell running for the live user"] = check.get("shell", "0") not in ("", "0")

@@ -1,6 +1,6 @@
 # scripts/ — vérification et automatisation
 
-**État : ✅ vérification, construction et tests des paquets ; 🟡 construction de l'ISO (phase 6).**
+**État : ✅ vérification, construction et tests des paquets ; ✅ construction et tests de démarrage de l'ISO.**
 
 | Fichier | Rôle |
 |---|---|
@@ -9,8 +9,10 @@
 | `lint.sh` | `bash -n`/`sh -n` + ShellCheck sur tous les scripts (scripts de maintenance Debian compris), yamllint, validité JSON, syntaxe Python, format d'`aurion.conf`. |
 | `build-packages.sh` | Construit les paquets sources `<module>/<paquet>/debian/` sans root, exécute lintian (erreurs et avertissements bloquants), dépose les `.deb` dans `out/debs/`. `--list`, `--no-lintian`, noms de paquets en argument. |
 | `test-packages.sh` | **Destructif**, exige `--yes` et root : cycle de vie complet des paquets dans un système 26.04 jetable ; `--full` installe réellement `aurion-desktop`. |
+| `build-iso.sh` | Root, hôte 26.04 : construit l'image live `out/aurion-<version>-amd64.iso` (dépôt local depuis `out/debs/`, debootstrap, casper, squashfs, GRUB BIOS, shim + GRUB signés pour UEFI/Secure Boot, xorriso hybride). Travaille dans `build/iso/`, recréé à chaque build et supprimé après succès sauf avec `--keep`. Miroir : `AURION_MIRROR`. |
+| `test-iso.py` | Démarre l'ISO dans QEMU (`--mode bios\|uefi\|secureboot`), pilote le menu GRUB, se connecte en console série et vérifie la session live (Secure Boot, `graphical.target`, SDDM, KWin Wayland, Plasma, aucune unité en échec ni plantage) ; captures d'écran dans `--out`. |
 | `lib/common.sh` | Fonctions partagées : journalisation, `aurion_load_config` (valide puis charge `aurion.conf`), `have_command`, `have_package`. |
-| `deps/<profil>.list` | Manifestes `commande|paquet|description` (`-` = paquet seul). Profils : `core`, `lint`, `packaging` (avec `build-essential`), `desktop`, `iso`, `vm`. |
+| `deps/<profil>.list` | Manifestes `commande|paquet|description` (`-` = paquet seul). Profils : `core`, `lint`, `packaging` (avec `build-essential`), `desktop`, `iso` (avec `apt-utils`), `vm`. |
 
 Codes de sortie communs : `0` succès, `1` échec de vérification, `2` erreur
 d'utilisation. Tous les scripts acceptent `--help` et respectent `NO_COLOR`.

@@ -18,7 +18,8 @@
 #   5. boot: BIOS = GRUB El Torito image (grub-mkimage) + modules;
 #      UEFI = Microsoft-signed shim + Canonical-signed GRUB for CD (gcdx64),
 #      unmodified, on the ISO and in an appended EFI system partition
-#   6. hybrid ISO with xorriso (MBR + GPT), SHA256SUMS
+#   6. md5sum.txt (checked by casper-md5check at boot), hybrid ISO with
+#      xorriso (MBR + GPT), SHA-256 checksum
 #
 # Exit codes: 0 = ISO built, 1 = failure, 2 = usage error.
 
@@ -249,6 +250,15 @@ make_boot() {
         "${IMAGE}/EFI/boot/grubx64.efi" ::/EFI/boot/
 }
 
+# Checksums of the image files, verified by casper-md5check.service at boot.
+# eltorito.img is excluded: xorriso writes the boot information table into it.
+make_md5sums() {
+    (cd "${IMAGE}" && find . -type f ! -name md5sum.txt ! -path ./boot/grub/i386-pc/eltorito.img -print0 \
+        | LC_ALL=C sort -z | xargs -0 md5sum) >"${WORK}/md5sum.txt"
+    mv "${WORK}/md5sum.txt" "${IMAGE}/md5sum.txt"
+    log_ok "md5sum.txt: $(wc -l <"${IMAGE}/md5sum.txt") files"
+}
+
 # --- 6. ISO --------------------------------------------------------------------------
 make_iso() {
     local iso="${OUT_DIR}/${AURION_ID}-${AURION_VERSION}-${AURION_ARCH}.iso"
@@ -276,6 +286,7 @@ bootstrap
 configure
 make_live
 make_boot
+make_md5sums
 make_iso
 if [[ ${keep} -eq 0 ]]; then
     rm -rf --one-file-system -- "${WORK:?}"
