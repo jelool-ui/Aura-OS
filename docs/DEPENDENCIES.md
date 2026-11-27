@@ -72,11 +72,10 @@ listés dans la documentation de l'ISO.
 
 ## 4. Limites de la phase 1
 
-- La GitHub Action n'a pas pu être observée en exécution réelle depuis
-  l'environnement de travail (connecteur GitHub indisponible pendant la
-  session) : son YAML est validé par yamllint et ses blocs `run` par
-  ShellCheck, et chaque étape a été exécutée localement — sauf actionlint,
-  qui ne tourne qu'en CI.
+- actionlint n'a pas été exécuté sur le poste de développement : il ne tourne
+  qu'en CI (installé par `go install` versionné, sans `curl | bash`).
+- Les profils `packaging`, `desktop` et `iso` ne sont pas installés sur les
+  runners GitHub : la CI les signale à titre informatif sans échouer.
 - Aucun composant système, thème, installateur ni ISO n'existe encore : c'est
   volontaire (cahier des charges de la phase 1).
 
