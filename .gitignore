@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Build outputs
+/build/
+/out/
+/dist/
+*.iso
+*.squashfs
+*.img
+chroot/
+
+# Debian packaging artefacts
+*.deb
+*.ddeb
+*.udeb
+*.buildinfo
+*.changes
+*.dsc
+*.tar.xz
+debian/.debhelper/
+debian/*.debhelper.log
+debian/*.substvars
+debian/files
+
+# C++ / Qt / CMake
+CMakeCache.txt
+CMakeFiles/
+CMakeLists.txt.user*
+*.qmlc
+*.jsc
+compile_commands.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+
+# Secrets — never commit
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.gpg
+secrets/

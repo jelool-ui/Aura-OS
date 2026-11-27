@@ -1,0 +1,133 @@
+# Architecture d'AURION OS
+
+Ce document décrit l'architecture cible d'AURION OS : les couches du système,
+les modules du dépôt, leurs interfaces et la chaîne de construction. Il est
+complété par [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) (dépendances,
+risques) et sera détaillé en phase 2 (plan technique).
+
+Légende d'état : ✅ en place · 🟡 conçu, à implémenter · ⬜ à concevoir.
+
+## 1. Principes
+
+1. **Ubuntu d'abord, pas de fork.** AURION OS s'appuie sur les dépôts officiels
+   Ubuntu 24.04 et ajoute ses propres paquets `aurion-*`. Aucun paquet Ubuntu
+   n'est recompilé ou modifié sans nécessité documentée : les mises à jour de
+   sécurité Ubuntu restent applicables directement.
+2. **Tout passe par des paquets `.deb`.** Thèmes, réglages, branding et
+   applications sont livrés en paquets Debian installables, mis à jour et
+   désinstallables par APT. L'ISO n'est qu'un assemblage de paquets.
+3. **De vrais composants.** La personnalisation utilise les mécanismes natifs
+   de KDE (look-and-feel, schémas de couleurs, thèmes Plasma/Aurorae/Kvantum,
+   plasmoïdes QML, KConfig) — pas de surcouche simulant l'interface.
+4. **Une source de vérité.** `aurion.conf` (identité, versions) et
+   `branding/palette/aurion-colors.json` (couleurs, formes, polices) alimentent
+   tous les composants générés ; rien n'est dupliqué à la main.
+5. **Modules indépendants.** Chaque dossier de premier niveau se construit, se
+   teste et se documente seul ; les dépendances entre modules passent par des
+   dépendances de paquets explicites.
+
+## 2. Couches du système
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Applications AURION (Qt/QML)      applications/  ⬜           │
+│   Centre de bienvenue, Paramètres AURION, Mises à jour…       │
+├──────────────────────────────────────────────────────────────┤
+│ Expérience de bureau              desktop/       🟡           │
+│   Look-and-feel Plasma, schémas clair/sombre, décorations,    │
+│   panneau/barre des tâches centrée, menu, SDDM, splash        │
+├──────────────────────────────────────────────────────────────┤
+│ Identité                          branding/      ✅ palette   │
+│   Palette, logo, icônes, fonds d'écran, polices, Plymouth     │
+├──────────────────────────────────────────────────────────────┤
+│ Intégration système               system/        🟡           │
+│   os-release, lsb-release, dépôt APT AURION, clés, sources,   │
+│   réglages par défaut (/etc/skel, /etc/xdg), méta-paquets     │
+├──────────────────────────────────────────────────────────────┤
+│ Installation                      installer/     🟡           │
+│   Calamares : modules, séquence, branding, slideshow QML      │
+├──────────────────────────────────────────────────────────────┤
+│ Base : Ubuntu 24.04 LTS + Kubuntu (Plasma 5.27, Qt 5.15,      │
+│ KF 5.115, noyau GA/HWE, systemd, PipeWire, NetworkManager)    │
+└──────────────────────────────────────────────────────────────┘
+```
+
+## 3. Modules du dépôt
+
+| Module | Rôle | Sorties (paquets prévus) | État |
+|---|---|---|---|
+| `system/` | Identité système, dépôt APT, réglages par défaut, méta-paquets | `aurion-base-files`, `aurion-archive-keyring`, `aurion-settings`, `aurion-desktop` (méta) | 🟡 |
+| `desktop/` | Thème et comportement de Plasma | `aurion-plasma-theme`, `aurion-look-and-feel`, `aurion-sddm-theme` | 🟡 |
+| `branding/` | Ressources graphiques et tokens de design | `aurion-branding` (logos, fonds, Plymouth) | ✅ palette |
+| `installer/` | Configuration Calamares pour AURION | `aurion-calamares-settings` | 🟡 |
+| `applications/` | Applications propres au projet | `aurion-welcome`, … | ⬜ |
+| `scripts/` | Vérification de l'hôte, lint, (plus tard) build des paquets et de l'ISO | — | ✅ vérification |
+| `tests/` | Tests automatisés du dépôt et des artefacts | — | ✅ |
+| `docs/` | Documentation technique | — | ✅ |
+
+Les détails propres à chaque module figurent dans son `README.md`.
+
+## 4. Interfaces entre modules
+
+| Producteur | Interface | Consommateurs |
+|---|---|---|
+| `aurion.conf` | Variables `AURION_*` (fichier `KEY="value"` plat, validé avant lecture) | scripts, génération d'`os-release`, Calamares, tests |
+| `branding/palette/aurion-colors.json` | Tokens `base` → rôles `themes.dark/light` (JSON versionné, champ `version`) | générateurs des schémas de couleurs KDE, Kvantum, SDDM, Calamares, Plymouth |
+| `branding/` (paquet) | Fichiers installés sous `/usr/share/aurion/branding/` | `desktop/`, `installer/`, `system/` |
+| `system/aurion-settings` | Fichiers `/etc/xdg/*rc` et `/etc/skel` (KConfig) | session Plasma de chaque nouvel utilisateur |
+| `desktop/` | Paquets KPackage (`look-and-feel`, `plasma/desktoptheme`, `color-schemes`) | `aurion-settings` les sélectionne par défaut |
+| `installer/` | `/etc/calamares/settings.conf`, `branding/aurion/branding.desc` | Calamares dans la session live |
+| `scripts/lib/common.sh` | Fonctions Bash (`log_*`, `aurion_load_config`, `have_command`, `have_package`) | tous les scripts |
+| `scripts/deps/*.list` | `commande|paquet|description` | `check-deps.sh`, CI, documentation |
+
+Règle : un module ne lit jamais les fichiers internes d'un autre module ; il
+consomme ses sorties installées ou une interface listée ci-dessus.
+
+## 5. Chaîne de construction
+
+```
+ aurion.conf ─┐
+ palette.json ┼─► (1) génération des ressources ─► (2) paquets .deb aurion-*
+ sources      ┘                                         │
+                                                        ▼
+ Ubuntu noble (archive) ─► (3) rootfs debootstrap + kubuntu-desktop + aurion-desktop
+                                                        │
+                                                        ▼
+                         (4) squashfs + noyau/initrd (casper) + GRUB BIOS/UEFI
+                                                        │
+                                                        ▼
+                         (5) ISO hybride ─► (6) tests (QEMU/OVMF, installation)
+```
+
+| Étape | Outils | Phase |
+|---|---|---|
+| 0. Vérifications (env, dépendances, lint, tests) | `scripts/check-*.sh`, `lint.sh`, unittest, GitHub Actions | ✅ phase 1 |
+| 1. Génération des ressources dérivées de la palette | Python (stdlib) | 🟡 |
+| 2. Paquets `aurion-*` | `debhelper`, `dpkg-buildpackage`, `lintian`, CMake pour le C++/QML | 🟡 |
+| 3. Rootfs | `debootstrap noble`, chroot, APT | 🟡 (outil à trancher, cf. §6) |
+| 4–5. Image live et ISO | `casper`, `squashfs-tools`, `xorriso`, GRUB EFI signé + shim | 🟡 |
+| 6. Tests de l'ISO | QEMU + OVMF, scénarios d'installation Calamares | ⬜ |
+
+La construction de l'ISO n'est **pas** réalisée en phase 1.
+
+## 6. Décisions structurantes
+
+| # | Décision | Statut |
+|---|---|---|
+| D1 | Base Ubuntu 24.04 LTS, amd64 uniquement | ✅ retenue (cahier des charges) |
+| D2 | Bureau KDE Plasma **5.27 / Qt 5** tel que fourni par noble | ✅ par défaut — ⚠️ voir risque R1 |
+| D3 | Livraison exclusivement par paquets `.deb` + dépôt APT propre | ✅ retenue |
+| D4 | Licence GPL-3.0-or-later (code), CC BY-SA 4.0 (graphismes) | ✅ retenue |
+| D5 | Outil de construction de l'ISO : script `debootstrap`+`casper` maison **ou** `livecd-rootfs`/`live-build` | ⬜ phase 2 |
+| D6 | Hébergement du dépôt APT (GitHub Pages / Releases, signature GPG en CI) | ⬜ phase 2 |
+| D7 | Installateur Calamares 3.3 (paquet noble) | 🟡 à valider en phase 2 |
+
+## 7. Qualité et intégration continue
+
+- `make check` exécute localement exactement ce que la CI exécute.
+- Workflow `.github/workflows/validate.yml` (Ubuntu 24.04) : audit d'hôte,
+  dépendances, ShellCheck, yamllint, JSON, actionlint, tests, recherche de
+  fichiers secrets.
+- Tests sous `tests/` en Python standard (aucune dépendance pip).
+- Les phases suivantes ajouteront : build et `lintian` des paquets, tests QML
+  (`qmltestrunner`), puis build et démarrage de l'ISO dans QEMU.

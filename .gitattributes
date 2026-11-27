@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
+*.jpg binary
+*.svgz binary
+*.ttf binary
+*.otf binary
+*.iso binary

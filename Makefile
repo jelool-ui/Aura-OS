@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# AURION OS — developer entry points. `make help` lists targets.
+
+.DEFAULT_GOAL := help
+.PHONY: help env deps deps-all lint test check
+
+help: ## Show this help
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
+
+env: ## Audit the build host (OS, arch, disk, git)
+	./scripts/check-env.sh
+
+deps: ## Check core + lint dependencies
+	./scripts/check-deps.sh --profile core --profile lint
+
+deps-all: ## Check every dependency profile (packaging, desktop, iso…)
+	./scripts/check-deps.sh --profile all
+
+lint: ## Run static checks (shellcheck, yamllint, JSON, config)
+	./scripts/lint.sh
+
+test: ## Run the unit and functional test suite
+	python3 -m unittest discover -s tests -v
+
+check: env deps lint test ## Everything CI runs

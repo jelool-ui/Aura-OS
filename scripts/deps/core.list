@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Profile "core": minimum tooling to work on the repository.
+# Format: <command>|<apt package>|<description>   ("-" as command = check the package only)
+git|git|Version control
+bash|bash|Shell used by all project scripts
+python3|python3|Test runner and helper tools
+jq|jq|JSON processing in scripts

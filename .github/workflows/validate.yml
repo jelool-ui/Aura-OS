@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# AURION OS — repository validation.
+# Runs the same checks as `make check` on the reference build host.
+
+name: Validate
+
+on:
+  push:
+    branches: ["main", "claude/**", "feature/**", "fix/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Lint & tests (Ubuntu 24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NO_COLOR: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install lint tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends shellcheck yamllint
+
+      - name: Audit build environment
+        run: ./scripts/check-env.sh
+
+      - name: Check dependencies (core, lint)
+        run: ./scripts/check-deps.sh --profile core --profile lint
+
+      - name: Report optional profiles (informational)
+        run: |
+          for p in packaging desktop iso; do
+            ./scripts/check-deps.sh --profile "${p}" \
+              || echo "::notice title=Optional profile '${p}'::not installed on runner"
+          done
+
+      - name: Static checks
+        run: ./scripts/lint.sh
+
+      - name: Lint GitHub workflows (actionlint)
+        # Go is preinstalled on ubuntu-24.04 runners; the module download is
+        # verified against the Go checksum database (no curl | bash).
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          "$(go env GOPATH)/bin/actionlint"
+
+      - name: Unit & functional tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Check for committed secrets
+        run: |
+          if git ls-files | grep -E '(^|/)(\.env(\..*)?|.*\.(pem|key|p12)|id_(rsa|ed25519))$'; then
+            echo "::error::Files that look like secrets are tracked by Git."
+            exit 1
+          fi

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Profile "desktop": compiling the Qt/QML/KDE components (Plasma 5 / Qt 5 on noble).
+# Format: <command>|<apt package>|<description>   ("-" as command = check the package only)
+cmake|cmake|Build system for C++/Qt components
+g++|g++|C++ compiler (C++17 minimum)
+ninja|ninja-build|Fast build backend for CMake
+pkg-config|pkg-config|Library discovery
+qmlscene|qmlscene|Standalone QML preview (Qt 5)
+qmllint|qtdeclarative5-dev-tools|QML static checker (Qt 5)
+kpackagetool5|kpackagetool5|Install/validate Plasma packages (themes, plasmoids)
+-|extra-cmake-modules|KDE CMake modules (ECM)
+-|qtbase5-dev|Qt 5 core development files
+-|qtdeclarative5-dev|Qt 5 QML/Quick development files
+-|libkf5plasma-dev|Plasma 5 framework development files

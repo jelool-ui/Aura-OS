@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Follow `source` statements so helpers in scripts/lib are analysed too.
+external-sources=true
+enable=require-variable-braces,check-unassigned-uppercase

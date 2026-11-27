@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Profile "lint": static checks run locally and in CI.
+# Format: <command>|<apt package>|<description>   ("-" as command = check the package only)
+shellcheck|shellcheck|Static analysis of shell scripts
+yamllint|yamllint|YAML syntax and style (workflows, configs)

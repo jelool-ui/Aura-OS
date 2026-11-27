@@ -1,0 +1,62 @@
+{
+  "$comment": "AURION OS colour tokens. Source of truth for the Plasma colour schemes, Kvantum/Aurorae themes, Calamares and Plymouth branding generated in later phases. Text/background pairs are checked for WCAG AA contrast by tests/test_branding.py.",
+  "version": 1,
+  "base": {
+    "night-900": "#070D1A",
+    "night-800": "#0B1426",
+    "night-700": "#121F38",
+    "night-600": "#1B2B4B",
+    "electric-500": "#2F7BFF",
+    "electric-400": "#5A97FF",
+    "electric-600": "#1F5FD6",
+    "white": "#FFFFFF",
+    "gray-50": "#F5F7FA",
+    "gray-100": "#E8ECF2",
+    "gray-300": "#B8C1CF",
+    "gray-500": "#7A8699",
+    "gray-700": "#3D4757"
+  },
+  "themes": {
+    "dark": {
+      "window": "night-800",
+      "surface": "night-700",
+      "surface-raised": "night-600",
+      "text": "gray-50",
+      "text-muted": "gray-300",
+      "accent": "electric-400",
+      "accent-strong": "electric-500",
+      "on-accent": "night-900",
+      "border": "night-600"
+    },
+    "light": {
+      "window": "gray-50",
+      "surface": "white",
+      "surface-raised": "gray-100",
+      "text": "night-800",
+      "text-muted": "gray-700",
+      "accent": "electric-600",
+      "accent-strong": "electric-500",
+      "on-accent": "white",
+      "border": "gray-300"
+    }
+  },
+  "contrast-pairs": [
+    ["text", "window"],
+    ["text", "surface"],
+    ["text", "surface-raised"],
+    ["text-muted", "window"],
+    ["text-muted", "surface"],
+    ["on-accent", "accent"],
+    ["accent", "window"]
+  ],
+  "shape": {
+    "window-radius-px": 10,
+    "control-radius-px": 6
+  },
+  "typography": {
+    "ui": "Inter",
+    "ui-fallback": "Noto Sans",
+    "monospace": "JetBrains Mono",
+    "monospace-fallback": "Noto Sans Mono"
+  }
+}
