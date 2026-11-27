@@ -12,3 +12,4 @@ mcopy|mtools|Populate the EFI image without mounting
 -|grub-efi-amd64-bin|UEFI GRUB modules
 -|grub-efi-amd64-signed|Canonical-signed UEFI GRUB (Secure Boot)
 -|shim-signed|Secure Boot first-stage loader (Microsoft-signed shim)
+apt-ftparchive|apt-utils|Local APT repository for the ISO build

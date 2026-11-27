@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Packages of the AURION OS live image, installed with --no-install-recommends
+# on top of debootstrap's base system. aurion-* packages come from the local
+# repository built from out/debs/.
+#
+# Not included in 0.1.0 (see installer/README.md): a web browser (Firefox is
+# a snap on Ubuntu; snap seeding is planned for phase 8) and the installer
+# (Calamares, phase 7).
+
+# Kernel and live boot
+linux-generic
+casper
+
+# AURION OS desktop (Plasma 6 selection from kubuntu-desktop, AURION identity)
+aurion-desktop
+
+# Everyday applications (recommended by aurion-desktop, chosen explicitly)
+dolphin
+konsole
+kate
+ark
+gwenview
+okular
+kde-spectacle
+kcalc
+plasma-discover
+plasma-nm
+network-manager
+plasma-pa
+ksshaskpass
+kwalletmanager
+partitionmanager
+
+# Hardware support, fonts and base tools
+fwupd
+power-profiles-daemon
+upower
+udisks2
+bluez
+fonts-noto-core
+fonts-noto-color-emoji
+locales
+sudo
+less
+nano
