@@ -44,6 +44,8 @@ FIRMWARE = {
 GRAPHICAL = re.compile(r"Reached target graphical\.target")
 SECURE_BOOT_ON = re.compile(r"Secure boot enabled")
 KERNEL_ARGS = " console=ttyS0,115200"
+# Lines between "setparams" (cursor start) and "linux" in GRUB's editor.
+LINUX_LINE_OFFSET = 3
 
 # QEMU "sendkey" names for the characters typed into the GRUB editor.
 KEYS = {" ": "spc", "=": "equal", ",": "comma", ".": "dot", "-": "minus", "/": "slash", "_": "shift-minus"}
@@ -204,10 +206,13 @@ def main(argv: list[str] | None = None) -> int:
                 shot += 1
                 qmp.screenshot(out / f"00-early-{shot}.png")
         qmp.screenshot(out / "01-grub-menu.png")
-        # 2. Edit the first entry: second line is "linux ..."; append the console.
+        # 2. Edit the first entry. GRUB's editor shows "setparams '<title>'",
+        #    an empty line, then the entry body ("set gfxpayload=keep",
+        #    "linux ..."): the linux line is 3 lines down. Append the console.
         qmp.key("e")
         time.sleep(1)
-        qmp.key("down")
+        for _ in range(LINUX_LINE_OFFSET):
+            qmp.key("down")
         qmp.key("end")
         for name in sendkey_names(KERNEL_ARGS):
             qmp.key(name)

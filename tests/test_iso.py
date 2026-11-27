@@ -47,10 +47,11 @@ class TestImageConfiguration(unittest.TestCase):
                 self.assertTrue(line.endswith("---"))
         self.assertIn("initrd /casper/initrd", cfg)
         self.assertIn("nomodeset", cfg, "a safe-graphics entry is expected")
-        # The QEMU test edits the first entry: its second line must be "linux".
+        # The QEMU test edits the first entry, moving from GRUB's "setparams"
+        # line over an empty line and the first body line to the linux line.
         first = cfg.split("menuentry", 2)[1]
         body = [l.strip() for l in first.split("{", 1)[1].split("}", 1)[0].splitlines() if l.strip()]
-        self.assertTrue(body[1].startswith("linux "), body)
+        self.assertTrue(body[tool.LINUX_LINE_OFFSET - 2].startswith("linux "), body)
 
     def test_casper_conf(self) -> None:
         conf = (ISO_DIR / "casper.conf").read_text()
