@@ -59,13 +59,21 @@ python3 scripts/test-iso.py --iso out/aurion-0.1.0-amd64.iso --mode uefi
 
 Modes : `bios` (SeaBIOS), `uefi` (OVMF), `secureboot` (OVMF avec Secure Boot
 imposé et clés Microsoft). `make test-iso` enchaîne les trois. Vérifications :
-casper et bannière AURION sur la console série, `SecureBoot=1` dans le système
-en mode `secureboot`, `graphical.target` et SDDM actifs, aucune unité en
-échec, KWin Wayland et `plasmashell` lancés pour l'utilisateur live, session
-de type `wayland`, `ID=aurion`. Captures d'écran dans `out/iso-test/<mode>/`.
+bannière AURION sur la console série puis, dans le système démarré : mode du
+micrologiciel (EFI ou BIOS), `SecureBoot=1` en mode `secureboot`, système live
+casper (racine overlay), `graphical.target` et SDDM actifs, aucune unité en
+échec et aucun plantage (`coredumpctl`), KWin Wayland et `plasmashell` lancés
+pour l'utilisateur live, session de type `wayland`, `ID=aurion`. Captures d'écran dans `out/iso-test/<mode>/`.
 
 Avec KVM, un démarrage complet prend environ 2 minutes ; sans KVM (émulation
 TCG), 10 à 15 minutes.
+
+L'écran de démarrage Plymouth n'est pas visible dans ce test : avec une
+console série sur la ligne de commande du noyau, Plymouth affiche le journal
+en mode texte. Il a été vérifié par un démarrage sans modification de l'entrée
+GRUB (`quiet splash`) avec captures d'écran successives. `build-iso.sh`
+vérifie de son côté que le thème AURION est complet dans l'initramfs (une
+version avec des liens vers les images de `spinner` repassait en mode texte).
 
 ### Limites de la version 0.1.0
 
