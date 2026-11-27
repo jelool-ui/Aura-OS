@@ -144,7 +144,11 @@ bootstrap() {
     # Outside /tmp on purpose: /tmp is emptied later, and deleting through a
     # bind mount would delete the repository files themselves.
     mount_in_chroot --bind "${REPO}" /aurion-repo
-    cp /etc/resolv.conf "${CHROOT}/etc/resolv.conf"
+    # Ubuntu 26.04's /etc/resolv.conf is a symlink to systemd-resolved, which
+    # does not run in the chroot: use the host's resolver during the build
+    # (the symlink is restored by configure()).
+    rm -f "${CHROOT}/etc/resolv.conf"
+    cp -L /etc/resolv.conf "${CHROOT}/etc/resolv.conf"
 
     cat >"${CHROOT}/etc/apt/sources.list.d/ubuntu.sources" <<EOF
 Types: deb

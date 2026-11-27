@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Live ISO: image configuration, build script safeguards, QEMU test helpers."""
+
+import importlib.util
+import re
+import struct
+import unittest
+import zlib
+from pathlib import Path
+
+from aurion_testlib import ROOT, run_script
+
+ISO_DIR = ROOT / "installer" / "iso"
+BUILD = ROOT / "scripts" / "build-iso.sh"
+
+_spec = importlib.util.spec_from_file_location("test_iso_tool", ROOT / "scripts" / "test-iso.py")
+tool = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(tool)
+
+
+def package_names() -> list[str]:
+    return [line.split("#", 1)[0].strip() for line in (ISO_DIR / "packages.list").read_text().splitlines()
+            if line.split("#", 1)[0].strip()]
+
+
+class TestImageConfiguration(unittest.TestCase):
+    def test_package_list(self) -> None:
+        names = package_names()
+        self.assertEqual(len(names), len(set(names)), "duplicate packages")
+        for required in ("linux-generic", "casper", "aurion-desktop"):
+            self.assertIn(required, names)
+        for name in names:
+            with self.subTest(package=name):
+                self.assertRegex(name, r"^[a-z0-9][a-z0-9.+-]+$")
+        # Kubuntu branding must not come back through the live image.
+        self.assertFalse({"kubuntu-desktop", "kubuntu-settings-desktop"} & set(names))
+
+    def test_grub_menu(self) -> None:
+        cfg = (ISO_DIR / "grub.cfg.in").read_text()
+        entries = re.findall(r'menuentry "([^"]+)"', cfg)
+        self.assertEqual(entries[0], "Try @AURION_NAME@ @AURION_VERSION@")
+        linux_lines = re.findall(r"^\s*linux (.+)$", cfg, re.M)
+        self.assertGreaterEqual(len(linux_lines), 2)
+        for line in linux_lines:
+            with self.subTest(line=line):
+                self.assertTrue(line.startswith("/casper/vmlinuz boot=casper"))
+                self.assertTrue(line.endswith("---"))
+        self.assertIn("initrd /casper/initrd", cfg)
+        self.assertIn("nomodeset", cfg, "a safe-graphics entry is expected")
+        # The QEMU test edits the first entry: its second line must be "linux".
+        first = cfg.split("menuentry", 2)[1]
+        body = [l.strip() for l in first.split("{", 1)[1].split("}", 1)[0].splitlines() if l.strip()]
+        self.assertTrue(body[1].startswith("linux "), body)
+
+    def test_casper_conf(self) -> None:
+        conf = (ISO_DIR / "casper.conf").read_text()
+        for key in ("USERNAME", "HOST", "FLAVOUR"):
+            self.assertRegex(conf, re.compile(rf'^export {key}="[^"]+"$', re.M))
+
+
+class TestBuildScript(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.text = BUILD.read_text()
+
+    def test_requires_root(self) -> None:
+        result = run_script("build-iso.sh")
+        self.assertNotEqual(result.returncode, 0)
+        if "Must run as root" not in result.stdout:
+            self.assertRegex(result.stdout, r"not found|does not know|No aurion-\* packages")
+
+    def test_rejects_unknown_option(self) -> None:
+        self.assertEqual(run_script("build-iso.sh", "--frobnicate").returncode, 2)
+
+    def test_work_directory_safeguards(self) -> None:
+        # Never delete a directory the script did not create; never cross mounts.
+        self.assertIn('[[ -f "${MARKER}" ]] || die', self.text)
+        self.assertEqual(self.text.count("rm -rf --one-file-system"), 2)
+        # The local repository must not be bind-mounted under /tmp, which is emptied.
+        self.assertNotRegex(self.text, r"--bind \"\$\{REPO\}\" /tmp")
+
+    def test_uses_signed_unmodified_boot_files(self) -> None:
+        self.assertIn("shimx64.efi.signed.latest", self.text)
+        self.assertIn("gcdx64.efi.signed", self.text)
+        self.assertNotRegex(self.text, r"sbsign|grub-mkstandalone -O x86_64-efi")
+
+    def test_initramfs_is_checked_for_casper(self) -> None:
+        self.assertIn("lsinitramfs", self.text)
+        self.assertIn("scripts/casper", self.text)
+
+    def test_services_do_not_start_in_chroot(self) -> None:
+        self.assertIn("policy-rc.d", self.text)
+        self.assertIn("exit 101", self.text)
+
+
+class TestQemuHelpers(unittest.TestCase):
+    def test_sendkey_names(self) -> None:
+        self.assertEqual(tool.sendkey_names(" console=ttyS0,115200"),
+                         ["spc", "c", "o", "n", "s", "o", "l", "e", "equal", "t", "t", "y", "shift-s", "0",
+                          "comma", "1", "1", "5", "2", "0", "0"])
+        with self.assertRaises(ValueError):
+            tool.sendkey_names("é")
+
+    def test_ppm_to_png(self) -> None:
+        ppm = b"P6\n2 1\n255\n" + bytes([255, 0, 0, 0, 0, 255])
+        png = tool.ppm_to_png(ppm)
+        self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
+        width, height = struct.unpack(">II", png[16:24])
+        self.assertEqual((width, height), (2, 1))
+        idat = png[png.index(b"IDAT") + 4:png.index(b"IEND") - 8]
+        self.assertEqual(zlib.decompress(idat), b"\x00" + bytes([255, 0, 0, 0, 0, 255]))
+
+    def test_serial_markers(self) -> None:
+        self.assertTrue(tool.GRAPHICAL.search("[  OK  ] Reached target graphical.target - Graphical Interface."))
+        self.assertTrue(tool.SECURE_BOOT_ON.search("[    0.000000] secureboot: Secure boot enabled"))
+
+    def test_secure_boot_firmware_has_microsoft_keys(self) -> None:
+        code, variables = tool.FIRMWARE["secureboot"]
+        self.assertIn("secboot", code)
+        self.assertIn(".ms.", variables)
+
+
+if __name__ == "__main__":
+    unittest.main()

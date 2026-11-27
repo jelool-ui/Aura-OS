@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Boot the AURION OS ISO in QEMU and check that the live desktop starts.
+
+The real boot path is exercised: firmware (SeaBIOS, OVMF, or OVMF with
+Secure Boot enforced and Microsoft keys enrolled) -> GRUB from the ISO ->
+kernel -> casper -> systemd -> SDDM -> Plasma (live user, autologin).
+
+To get logs without changing the image, the test drives the GRUB menu like a
+user would: it presses Up (harmless before GRUB, and it stops GRUB's countdown
+on the first entry), then edits that entry to append "console=ttyS0" to the
+kernel command line, and boots it with Ctrl+X. The serial log is then
+checked for:
+  - "Reached target graphical.target" (systemd reached the graphical session)
+  - with --mode secureboot: "Secure boot enabled" (kernel message), which
+    proves that shim, GRUB and the kernel passed signature checks.
+Screenshots are taken along the way (QMP screendump) for visual review.
+
+Exit codes: 0 = all checks passed, 1 = a check failed or timed out,
+2 = usage or environment error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import zlib
+from pathlib import Path
+
+OVMF = Path("/usr/share/OVMF")
+FIRMWARE = {
+    "uefi": ("OVMF_CODE_4M.fd", "OVMF_VARS_4M.fd"),
+    "secureboot": ("OVMF_CODE_4M.secboot.fd", "OVMF_VARS_4M.ms.fd"),
+}
+GRAPHICAL = re.compile(r"Reached target graphical\.target")
+SECURE_BOOT_ON = re.compile(r"Secure boot enabled")
+KERNEL_ARGS = " console=ttyS0,115200"
+
+# QEMU "sendkey" names for the characters typed into the GRUB editor.
+KEYS = {" ": "spc", "=": "equal", ",": "comma", ".": "dot", "-": "minus", "/": "slash", "_": "shift-minus"}
+
+
+def sendkey_names(text: str) -> list[str]:
+    """Translate text into QEMU sendkey key names."""
+    names = []
+    for char in text:
+        if char in KEYS:
+            names.append(KEYS[char])
+        elif char.isdigit() or ("a" <= char <= "z"):
+            names.append(char)
+        elif "A" <= char <= "Z":
+            names.append(f"shift-{char.lower()}")
+        else:
+            raise ValueError(f"cannot type {char!r}")
+    return names
+
+
+def ppm_to_png(ppm: bytes) -> bytes:
+    """Convert a binary PPM (P6, maxval 255) screendump to PNG."""
+    match = re.match(rb"P6\s+(?:#.*\s+)*(\d+)\s+(\d+)\s+(\d+)\s", ppm)
+    if match is None:
+        raise ValueError("not a P6 PPM image")
+    width, height, maxval = (int(v) for v in match.groups())
+    if maxval != 255:
+        raise ValueError("unsupported PPM maxval")
+    pixels = ppm[match.end():]
+    rows = b"".join(b"\x00" + pixels[y * width * 3:(y + 1) * width * 3] for y in range(height))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows, 6)) + chunk(b"IEND", b""))
+
+
+class Qmp:
+    """Minimal QMP client (QEMU Machine Protocol) over a UNIX socket."""
+
+    def __init__(self, path: Path, timeout: float = 30) -> None:
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                self.sock.connect(str(path))
+                break
+            except OSError:
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(0.2)
+        self.file = self.sock.makefile("rwb")
+        self._read()  # greeting
+        self.command("qmp_capabilities")
+
+    def _read(self) -> dict:
+        while True:
+            line = self.file.readline()
+            if not line:
+                raise ConnectionError("QMP connection closed")
+            message = json.loads(line)
+            if "event" not in message:
+                return message
+
+    def command(self, name: str, **arguments) -> dict:
+        payload = {"execute": name}
+        if arguments:
+            payload["arguments"] = arguments
+        self.file.write(json.dumps(payload).encode() + b"\n")
+        self.file.flush()
+        reply = self._read()
+        if "error" in reply:
+            raise RuntimeError(f"QMP {name}: {reply['error']}")
+        return reply.get("return", {})
+
+    def key(self, name: str) -> None:
+        self.command("human-monitor-command", **{"command-line": f"sendkey {name}"})
+        time.sleep(0.15)
+
+    def screenshot(self, target: Path) -> None:
+        with tempfile.NamedTemporaryFile(suffix=".ppm", delete=False) as tmp:
+            ppm = Path(tmp.name)
+        try:
+            self.command("screendump", filename=str(ppm))
+            target.write_bytes(ppm_to_png(ppm.read_bytes()))
+        finally:
+            ppm.unlink(missing_ok=True)
+
+
+def qemu_command(args: argparse.Namespace, work: Path, qmp: Path, serial: Path) -> list[str]:
+    accel = "kvm" if os.access("/dev/kvm", os.R_OK | os.W_OK) else "tcg"
+    machine = "q35" if args.mode != "bios" else "pc"
+    if args.mode == "secureboot":
+        machine += ",smm=on"
+    command = [
+        "qemu-system-x86_64", "-machine", f"{machine},accel={accel}", "-m", str(args.memory),
+        "-smp", str(args.cpus), "-cpu", "max" if accel == "tcg" else "host",
+        "-drive", f"file={args.iso},media=cdrom,readonly=on,if=none,id=cd",
+        "-device", "ide-cd,drive=cd,bootindex=0" if args.mode == "bios" else "ide-cd,drive=cd,bootindex=0,bus=ide.0",
+        "-vga", "none", "-device", "virtio-vga", "-display", "none",
+        "-serial", f"file:{serial}", "-qmp", f"unix:{qmp},server=on,wait=off",
+        "-nic", "user,model=virtio-net-pci",
+    ]
+    if args.mode in FIRMWARE:
+        code, variables = (OVMF / name for name in FIRMWARE[args.mode])
+        vars_copy = work / "OVMF_VARS.fd"
+        shutil.copyfile(variables, vars_copy)
+        command += ["-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={code}",
+                    "-drive", f"if=pflash,format=raw,unit=1,file={vars_copy}"]
+        if args.mode == "secureboot":
+            command += ["-global", "driver=cfi.pflash01,property=secure,value=on",
+                        "-global", "ICH9-LPC.disable_s3=1"]
+    return command
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--iso", type=Path, required=True)
+    parser.add_argument("--mode", choices=["bios", "uefi", "secureboot"], default="uefi")
+    parser.add_argument("--out", type=Path, default=Path("out/iso-test"))
+    parser.add_argument("--grub-wait", type=int, default=90, help="seconds pressing Up before editing GRUB")
+    parser.add_argument("--timeout", type=int, default=1500, help="seconds to reach the graphical target")
+    parser.add_argument("--desktop-wait", type=int, default=180, help="seconds after graphical.target before the final screenshot")
+    parser.add_argument("--memory", type=int, default=4096)
+    parser.add_argument("--cpus", type=int, default=4)
+    args = parser.parse_args(argv)
+
+    if not args.iso.is_file():
+        print(f"error: {args.iso} not found", file=sys.stderr)
+        return 2
+    if shutil.which("qemu-system-x86_64") is None:
+        print("error: qemu-system-x86_64 not found (profile vm)", file=sys.stderr)
+        return 2
+    if args.mode in FIRMWARE and not all((OVMF / f).is_file() for f in FIRMWARE[args.mode]):
+        print("error: OVMF firmware not found (package ovmf)", file=sys.stderr)
+        return 2
+
+    out = args.out / args.mode
+    out.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="aurion-iso-test-"))
+    qmp_path, serial = work / "qmp.sock", out / "serial.log"
+    serial.unlink(missing_ok=True)
+    command = qemu_command(args, work, qmp_path, serial)
+    (out / "qemu-command.txt").write_text(" ".join(command) + "\n")
+    print(f"[{args.mode}] starting QEMU ({'KVM' if 'accel=kvm' in command[2] else 'TCG emulation'})", flush=True)
+    vm = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=open(out / "qemu.log", "wb"))
+    results: dict[str, bool] = {}
+    try:
+        qmp = Qmp(qmp_path)
+        # 1. Stop GRUB's countdown on the first entry (Up is harmless before GRUB).
+        start = time.monotonic()
+        shot = 0
+        while time.monotonic() - start < args.grub_wait:
+            qmp.key("up")
+            time.sleep(1.5)
+            if int(time.monotonic() - start) // 30 > shot:
+                shot += 1
+                qmp.screenshot(out / f"00-early-{shot}.png")
+        qmp.screenshot(out / "01-grub-menu.png")
+        # 2. Edit the first entry: second line is "linux ..."; append the console.
+        qmp.key("e")
+        time.sleep(1)
+        qmp.key("down")
+        qmp.key("end")
+        for name in sendkey_names(KERNEL_ARGS):
+            qmp.key(name)
+        qmp.screenshot(out / "02-grub-edit.png")
+        qmp.key("ctrl-x")
+        print(f"[{args.mode}] GRUB entry booted with{KERNEL_ARGS}", flush=True)
+        # 3. Wait for the graphical target in the serial log.
+        boot = time.monotonic()
+        reached = False
+        minute = 0
+        while time.monotonic() - boot < args.timeout:
+            if vm.poll() is not None:
+                print(f"[{args.mode}] QEMU exited unexpectedly", file=sys.stderr)
+                break
+            text = serial.read_text(errors="replace") if serial.exists() else ""
+            if GRAPHICAL.search(text):
+                reached = True
+                break
+            elapsed = int((time.monotonic() - boot) // 60)
+            if elapsed > minute:
+                minute = elapsed
+                qmp.screenshot(out / f"10-boot-{minute:02d}min.png")
+            time.sleep(5)
+        results["graphical.target reached"] = reached
+        if reached:
+            print(f"[{args.mode}] graphical.target after {int(time.monotonic() - boot)} s", flush=True)
+            time.sleep(args.desktop_wait)
+        qmp.screenshot(out / "20-final.png")
+        text = serial.read_text(errors="replace") if serial.exists() else ""
+        results["kernel booted (Linux version on serial)"] = "Linux version" in text
+        results["casper live boot"] = "casper" in text.lower()
+        if args.mode == "secureboot":
+            results["Secure Boot enforced (kernel: Secure boot enabled)"] = bool(SECURE_BOOT_ON.search(text))
+        try:
+            qmp.command("quit")
+        except (ConnectionError, RuntimeError, OSError):
+            pass
+    finally:
+        try:
+            vm.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            vm.kill()
+        shutil.rmtree(work, ignore_errors=True)
+
+    for check, ok in results.items():
+        print(f"[{args.mode}] {'OK  ' if ok else 'FAIL'} {check}")
+    print(f"[{args.mode}] screenshots and serial log: {out}")
+    return 0 if results and all(results.values()) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
