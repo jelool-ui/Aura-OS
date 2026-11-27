@@ -216,7 +216,12 @@ class TestPlymouth(unittest.TestCase):
         for image in ("bullet", "capslock", "entry", "keyboard", "keymap-render", "lock"):
             self.assertRegex(rules, rf"SPINNER_IMAGES :=.*\b{image}\b")
         self.assertIn("readlink -f", rules)
-        self.assertIn("plymouth-theme-spinner", (debian / "control").read_text().split("Package:")[0])
+        source, binary = (debian / "control").read_text().split("Package:")
+        self.assertIn("plymouth-theme-spinner", source)
+        # plymouth-theme-spinner also ships the two-step plugin itself: without
+        # it the initramfs hook skips the theme ("plymouth module missing").
+        depends = re.search(r"^Depends:(.*)$", binary, re.M).group(1)
+        self.assertIn("plymouth-theme-spinner", depends)
 
     def test_cli_writes_files(self) -> None:
         out = Path(tempfile.mkdtemp())

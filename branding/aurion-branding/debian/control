@@ -12,7 +12,7 @@ Vcs-Git: https://github.com/jelool-ui/Aura-OS.git
 Package: aurion-branding
 Architecture: all
 Multi-Arch: foreign
-Depends: plymouth, plymouth-label, ${misc:Depends}
+Depends: plymouth, plymouth-label, plymouth-theme-spinner, ${misc:Depends}
 Description: AURION OS logo, wallpapers and boot splash
  Visual identity of AURION OS:
   - the AURION OS logo (symbol, wordmark and lockups) as SVG, and the
@@ -22,4 +22,5 @@ Description: AURION OS logo, wallpapers and boot splash
   - the AURION OS Plymouth boot splash, made the default boot theme.
  .
  The password dialog of the boot splash (encrypted disks) reuses the
- neutral images of plymouth-theme-spinner (GPL-2+), copied at build time.
+ neutral images of plymouth-theme-spinner (GPL-2+), copied at build time;
+ that package also provides the two-step splash plugin.
