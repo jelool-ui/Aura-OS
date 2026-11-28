@@ -430,7 +430,13 @@ def install(args: argparse.Namespace, work: Path, out: Path, disk: Path, results
         succeeded = verdict is not None and "succeeded" in verdict
         results["installation finished successfully (installer log)"] = succeeded
         if not succeeded:
-            detail = shell.run(f"sudo grep -A12 'Installation failed' {SESSION_LOG} | head -n 30") or ""
+            if verdict is None:
+                # Timed out: where the installer stands and what it runs.
+                detail = shell.run(f"sudo tail -n 40 {SESSION_LOG}; "
+                                   "ps -eo pid,ppid,etime,stat,wchan:20,args --forest | grep -v ' \\[' "
+                                   "| sed -n '/calamares/,$p' | head -n 40; free -m", 120) or ""
+            else:
+                detail = shell.run(f"sudo grep -A12 'Installation failed' {SESSION_LOG} | head -n 30") or ""
             print(f"[{args.mode}] installer: {verdict}\n{detail}", file=sys.stderr, flush=True)
             return False
         # Test setup: a getty on ttyS0 of the installed system.
