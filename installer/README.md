@@ -157,7 +157,11 @@ des touches désactivée dans la session live (l'émulation retarde les
 relâchements de touches), getty sur `ttyS0` du système installé.
 
 Résultats (0.1.0, émulation TCG) : installation et premier démarrage réussis
-en BIOS, UEFI et Secure Boot. Le test ne compte pas comme défaut un échec de
+en BIOS, UEFI et Secure Boot ; avec `--repo`, `apt update` vérifie la
+signature du dépôt AURION et `apt upgrade` en installe une version plus
+récente d'un paquet. Durée sur 4 processeurs sans KVM : environ 90 minutes
+d'installation (d'où `--install-timeout`, 9000 s par défaut) et 2 h 30 par
+mode au total ; avec KVM (workflow `ISO`), nettement moins (non mesuré ici). Le test ne compte pas comme défaut un échec de
 `fwupd-refresh` (téléchargement horaire des métadonnées de micrologiciels
 LVFS) causé uniquement par un réseau qui intercepte HTTPS avec sa propre
 autorité de certification, comme le bac à sable où il a été développé ; sans

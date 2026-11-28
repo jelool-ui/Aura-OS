@@ -32,6 +32,13 @@ projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
   ses pages (captures, erreurs QML) ; `--repo` : mise à jour du système
   installé depuis un dépôt AURION signé servi par l'hôte.
 
+### Corrigé — phase 8
+- `test-install.py` : délais adaptés aux hôtes lents (installation 9000 s,
+  arrêt du live 1200 s) et diagnostic en cas de dépassement (journal de
+  l'installateur, processus, mémoire) ; les pages du Centre d'accueil sont
+  ouvertes avec tout l'environnement de la session Plasma (thème, icônes).
+- Pages d'accueil : texte lisible sur la carte du thème sélectionné.
+
 ### Ajouté — phase 7 (installateur)
 - Paquet `aurion-calamares-settings` 0.1.0 : installateur Calamares 3.3
   (Bienvenue, Localisation, Clavier, Partitions avec chiffrement LUKS2
