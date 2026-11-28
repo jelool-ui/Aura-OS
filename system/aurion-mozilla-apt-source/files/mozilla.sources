@@ -1,0 +1,7 @@
+# Mozilla's APT repository (aurion-mozilla-apt-source): Firefox as a .deb
+# built and signed by Mozilla. See /etc/apt/preferences.d/mozilla.pref.
+Types: deb
+URIs: https://packages.mozilla.org/apt
+Suites: mozilla
+Components: main
+Signed-By: /usr/share/keyrings/packages.mozilla.org.asc

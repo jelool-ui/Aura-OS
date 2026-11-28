@@ -7,6 +7,31 @@ projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté — phase 8 (publication)
+- Dépôt APT signé : paquet source `aurion-archive-keyring` (clé publique
+  `aurion-archive-keyring`, source deb822 `aurion-apt-source` avec
+  `Signed-By`), `scripts/make-signing-key.sh` (clé du mainteneur : clé
+  principale Ed25519 hors ligne, sous-clé de signature pour la CI),
+  `scripts/publish-repo.sh` (`InRelease`, `Release.gpg`, vérifiés avec
+  `gpgv`), `scripts/test-repo.sh` (CI : mise à jour APT réelle depuis un
+  dépôt signé, refus d'un index modifié et d'une autre clé).
+- Workflow `Release` : sur une étiquette `vX.Y.Z`, construit et teste l'ISO,
+  signe le dépôt et `SHA256SUMS`, déploie le dépôt sur GitHub Pages et crée
+  la GitHub Release en brouillon. Guide `docs/RELEASE.md`.
+- Firefox en .deb de Mozilla (`aurion-mozilla-apt-source` : dépôt officiel
+  de Mozilla, clé vérifiée, priorités APT) avec la traduction française ;
+  pas de snap. `build-iso.sh` vérifie l'origine de Firefox et l'absence de
+  `snapd`.
+- Centre d'accueil Plasma (`plasma-welcome`) avec les pages AURION
+  (`aurion-welcome-pages`) : introduction, apparence sombre ou claire,
+  mises à jour et logiciels ; mode live avec raccourci vers l'installateur.
+- `build-iso.sh` : compression squashfs zstd 19 (blocs de 1 Mio), contrôle
+  de la taille (< 2 Gio pour une Release), `AURION_BUILD_CA_BUNDLE` (réseaux
+  qui interceptent HTTPS, retiré de l'image), `AURION_RELEASE=1`.
+- `test-install.py` : Firefox de Mozilla, sources APT, Centre d'accueil et
+  ses pages (captures, erreurs QML) ; `--repo` : mise à jour du système
+  installé depuis un dépôt AURION signé servi par l'hôte.
+
 ### Ajouté — phase 7 (installateur)
 - Paquet `aurion-calamares-settings` 0.1.0 : installateur Calamares 3.3
   (Bienvenue, Localisation, Clavier, Partitions avec chiffrement LUKS2

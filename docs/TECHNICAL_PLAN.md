@@ -179,7 +179,7 @@ possibilité de figer l'archive à une date avec `snapshot.ubuntu.com`.
 | R5 | Secure Boot : seuls le shim, le GRUB et le noyau signés par Canonical démarrent ; le GRUB signé lit sa configuration dans `/EFI/ubuntu/` | Moyen | Paquets signés non modifiés ; test OVMF Secure Boot |
 | R6 | Coins arrondis | Moyen → **levé** | Breeze 6.6 (KDecoration3) propose `RoundedCorners` : coins du haut et du bas arrondis, vérifié par capture dans une session réelle. Rayon fixé par Breeze |
 | R7 | Pas de mode d'installation sans surveillance officiel dans Calamares | Moyen | Liste de vérification manuelle pour chaque release, automatisation (QEMU + QMP ou openQA) à étudier |
-| R8 | Firefox est fourni en snap par Ubuntu (`snapd` dans l'ISO) | Faible | Décision D8 (§9) |
+| R8 | Firefox est fourni en snap par Ubuntu (`snapd` dans l'ISO) | Faible → **traité** | Phase 8 : Firefox en .deb depuis le dépôt APT officiel de Mozilla (`aurion-mozilla-apt-source`), pas de snapd ; dépend de la disponibilité de packages.mozilla.org pour les mises à jour |
 | R9 | `/usr/bin/qmllint` appartient à `qtchooser` (outils Qt 5) | Faible | Appeler `/usr/lib/qt6/bin/qmllint` explicitement |
 | R10 | Clé GPG du dépôt : création, conservation, rotation | Élevé (sécurité) | Générée hors ligne par le mainteneur, sous-clé de signature dans les *secrets* GitHub, jamais dans le dépôt |
 | R11 | Marques : pas de présentation comme « Ubuntu » ou « Kubuntu », pas de ressemblance trompeuse avec Windows | Moyen (juridique) | Branding original, mention « basé sur Ubuntu » uniquement |
@@ -201,7 +201,7 @@ possibilité de figer l'archive à une date avec `snapshot.ubuntu.com`.
 | # | Question | Recommandation |
 |---|---|---|
 | D5 | Outil de construction de l'ISO | **A. Script maison** `debootstrap` + `casper` + `xorriso` |
-| D8 | Snap / Firefox | Garder le comportement d'Ubuntu (Firefox en snap) pour la 0.1.0, réévaluer ensuite |
+| D8 | Snap / Firefox | Révisée en phase 8 (validée) : Firefox en .deb depuis le dépôt de Mozilla, sans snap |
 | D9 | Session X11 | Wayland uniquement par défaut |
 | D10 | Application d'accueil | Personnaliser `plasma-welcome` plutôt que développer une application |
 | D11 | Clé GPG du dépôt (phase 8) | Créée par le mainteneur du projet, jamais générée ni stockée par la CI |

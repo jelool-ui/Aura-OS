@@ -1,0 +1,26 @@
+Source: aurion-welcome-pages
+Section: kde
+Priority: optional
+Maintainer: AURION OS Project <noreply@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/jelool-ui/Aura-OS
+Vcs-Browser: https://github.com/jelool-ui/Aura-OS
+Vcs-Git: https://github.com/jelool-ui/Aura-OS.git
+
+Package: aurion-welcome-pages
+Architecture: all
+Depends: plasma-welcome (>= 6.6),
+         aurion-look-and-feel,
+         plasma-workspace,
+         ${misc:Depends}
+Recommends: plasma-discover
+Description: AURION OS pages for the Plasma Welcome Center
+ Customises KDE's Welcome Center (plasma-welcome), shown at the first login:
+  - introduction to AURION OS, with its logo, on the first page;
+  - "Appearance": choose the dark or light AURION global theme;
+  - "Updates and software": where updates come from (Ubuntu, the AURION OS
+    archive, Mozilla for Firefox), with Discover and Firefox at hand.
+ .
+ English and French.

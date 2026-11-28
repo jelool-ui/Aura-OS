@@ -1,0 +1,11 @@
+# aurion-mozilla-apt-source: Firefox packages come from Mozilla's
+# repository. Priority 1000 is needed because Ubuntu's transitional
+# "firefox" package (which installs the snap) has a higher version (epoch 1).
+Package: firefox*
+Pin: origin packages.mozilla.org
+Pin-Priority: 1000
+
+# Never Ubuntu's transitional snap packages.
+Package: firefox*
+Pin: release o=Ubuntu
+Pin-Priority: -1

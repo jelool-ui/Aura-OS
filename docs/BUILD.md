@@ -184,6 +184,26 @@ uniquement s'il porte le marqueur créé par le script). Les tests de démarrage
 utilisent KVM s'il est disponible (≈ 2 min par mode), sinon l'émulation TCG
 (10 à 15 min par mode, processeur `Nehalem-v2` émulé).
 
+## Dépôt APT et publication
+
+```bash
+./scripts/check-deps.sh --profile repo --install
+```
+
+```bash
+sudo ./scripts/test-repo.sh --yes
+```
+
+`test-repo.sh` utilise une clé jetable et un serveur local. La publication
+réelle (clé du mainteneur, GitHub Pages, GitHub Release) est décrite dans
+[`RELEASE.md`](RELEASE.md). `build-packages.sh` saute
+`aurion-archive-keyring` tant que la clé publique n'est pas versionnée ;
+`AURION_ARCHIVE_KEY=<fichier.asc>` en fournit une autre pour les tests.
+
+Derrière un proxy qui intercepte HTTPS (dépôt de Mozilla) :
+`AURION_BUILD_CA_BUNDLE=<bundle.pem> ./scripts/build-iso.sh` ; le bundle ne
+sert qu'à APT pendant le build et n'est pas copié dans l'image.
+
 ## Intégration continue
 
 Le workflow `Validate` (`.github/workflows/validate.yml`) s'exécute sur chaque
@@ -197,5 +217,8 @@ artefact `aurion-debs`. Un job exécute actionlint. Le workflow `ISO`
 (`.github/workflows/iso.yml`, manuel et hebdomadaire) construit l'ISO dans un
 conteneur `ubuntu:26.04` privilégié, la démarre avec KVM en modes UEFI,
 Secure Boot et BIOS, puis publie les captures d'écran et l'ISO (conservée
-3 jours) comme artefacts. Le workflow hebdomadaire
+3 jours) comme artefacts. Le workflow `Release` (étiquette `vX.Y.Z`)
+construit, teste et signe une version, déploie le dépôt APT sur GitHub Pages
+et crée la GitHub Release en brouillon (`docs/RELEASE.md`). Le job
+`packages` de `Validate` exécute aussi `test-repo.sh`. Le workflow hebdomadaire
 `Kubuntu drift` compare `aurion-desktop` à `kubuntu-desktop`.

@@ -3,8 +3,11 @@
 # on top of debootstrap's base system. aurion-* packages come from the local
 # repository built from out/debs/.
 #
-# Not included in 0.1.0 (see installer/README.md): a web browser (Firefox is
-# a snap on Ubuntu; snap seeding is planned for phase 8).
+# Packages that only add APT sources (aurion-mozilla-apt-source) are
+# installed first by scripts/build-iso.sh, followed by apt-get update, so
+# that the packages of those sources can be listed here. The AURION archive
+# source (aurion-apt-source) is added by build-iso.sh when the archive key
+# exists (see system/aurion-archive-keyring/keys/README.md).
 #
 # Everything here except casper and aurion-calamares-settings (removed by the
 # installer) ends up on installed systems: packages the installed system
@@ -36,6 +39,16 @@ xfsprogs
 
 # AURION OS desktop (Plasma 6 selection from kubuntu-desktop, AURION identity)
 aurion-desktop
+
+# Web browser: Firefox as Mozilla's .deb (decision D8 revised in phase 8:
+# Ubuntu only ships it as a snap); French language pack.
+aurion-mozilla-apt-source
+firefox
+firefox-l10n-fr
+
+# Welcome Center (first login) with the AURION pages
+plasma-welcome
+aurion-welcome-pages
 
 # Everyday applications (recommended by aurion-desktop, chosen explicitly)
 dolphin

@@ -1,7 +1,7 @@
 # applications/ — applications AURION
 
-**État : ⬜ à concevoir.** Aucune application n'existe encore ; aucune n'est
-simulée.
+**État : ✅ `aurion-welcome-pages` (phase 8).** Aucune autre application
+n'existe encore ; aucune n'est simulée.
 
 ## Rôle
 
@@ -25,3 +25,24 @@ et la personnaliser.
 - Paquets `aurion-<nom>` ; ressources sous `/usr/share/aurion/<nom>/`.
 - Thème obtenu via `Kirigami.Theme` (tokens de `branding/`), aucune couleur
   codée en dur.
+
+## aurion-welcome-pages ✅
+
+Pages AURION du Centre d'accueil de Plasma (`plasma-welcome` 6.6), affiché à
+la première connexion (décision D10 : personnaliser plutôt que développer
+une application). Fichiers lus par `plasma-welcome` dans
+`/usr/share/plasma/plasma-welcome/` :
+
+| Fichier | Rôle |
+|---|---|
+| `intro-customization.desktop` | Premier paragraphe de la page d'accueil, logo AURION, légende et lien (anglais, français) |
+| `extra-pages/01-AurionAppearance.qml` | « Apparence » : thème global AURION sombre ou clair, appliqué par `plasma-apply-lookandfeel`, thème en cours lu dans `kdeglobals` |
+| `extra-pages/02-AurionUpdates.qml` | « Mises à jour et logiciels » : provenance des mises à jour (Ubuntu, dépôt AURION, Mozilla), lancement de Discover et de Firefox |
+
+Dans la session live, le script casper de l'installateur règle
+`plasma-welcomerc` (`LiveEnvironment=true`, `LiveInstaller=aurion-installer`) :
+assistant réduit avec un raccourci vers l'installateur.
+
+Vérifié : `qmllint` (Qt 6) sans avertissement avec le module
+`org.kde.plasma.welcome` installé ; pages ouvertes dans le système installé
+par `scripts/test-install.py` (captures).

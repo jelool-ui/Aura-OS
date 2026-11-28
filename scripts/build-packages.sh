@@ -12,8 +12,8 @@
 # are collected in out/debs/.
 #
 # aurion-archive-keyring is built only when the archive public key exists
-# (or AURION_ARCHIVE_KEY names one); AURION_REQUIRE_ARCHIVE_KEY=1 makes a
-# missing key an error.
+# (or AURION_ARCHIVE_KEY names one); in a release build (AURION_RELEASE=1)
+# a missing key is an error.
 #
 # Exit codes: 0 = all built and lintian-clean, 1 = build or lintian failure,
 #             2 = usage error.
@@ -104,11 +104,11 @@ for entry in "${packages[@]}"; do
     # The archive keyring needs the maintainer's public key (see
     # system/aurion-archive-keyring/keys/README.md); AURION_ARCHIVE_KEY
     # stages another public key file instead (tests). Without a key the
-    # package is skipped, unless AURION_REQUIRE_ARCHIVE_KEY=1 (release).
+    # package is skipped, unless AURION_RELEASE=1 (release).
     key_file="${src}/keys/aurion-archive-keyring.asc"
     [[ -n "${AURION_ARCHIVE_KEY:-}" ]] && key_file="${AURION_ARCHIVE_KEY}"
     if [[ "${name}" == aurion-archive-keyring && ! -s "${key_file}" ]]; then
-        if [[ "${AURION_REQUIRE_ARCHIVE_KEY:-0}" == 1 ]]; then
+        if [[ "${AURION_RELEASE:-0}" == 1 ]]; then
             log_error "${name}: no public key (${key_file#"${AURION_ROOT}/"}), see scripts/make-signing-key.sh"
             status=1
         else

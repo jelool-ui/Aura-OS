@@ -6,7 +6,7 @@
 
 | Fichier | Rôle |
 |---|---|
-| `iso/packages.list` | Paquets installés dans le système live : noyau `linux-generic`, `casper`, `aurion-desktop` (bureau Plasma 6 AURION complet) et les applications de base (Dolphin, Konsole, Kate, Ark, Gwenview, Okular, Spectacle, KCalc, Discover, Partition Manager), réseau, son, Bluetooth, énergie, polices Noto |
+| `iso/packages.list` | Paquets installés dans le système live : noyau `linux-generic`, `casper`, `aurion-desktop` (bureau Plasma 6 AURION complet), Firefox de Mozilla (avec sa traduction française), le Centre d'accueil avec les pages AURION et les applications de base (Dolphin, Konsole, Kate, Ark, Gwenview, Okular, Spectacle, KCalc, Discover, Partition Manager), réseau, son, Bluetooth, énergie, polices Noto ; `build-iso.sh` ajoute la source du dépôt AURION (`aurion-apt-source`) quand la clé du dépôt existe |
 | `iso/casper.conf` | Session live : utilisateur `aurion` (sans mot de passe, connexion automatique), nom d'hôte `aurion`, saveur « AURION OS » |
 | `iso/grub.cfg.in` | Menu GRUB commun BIOS/UEFI : « Try AURION OS », mode graphique sans échec (`nomodeset`), réglages du micrologiciel (UEFI) |
 
@@ -77,8 +77,8 @@ version avec des liens vers les images de `spinner` repassait en mode texte).
 
 ### Limites de la version 0.1.0
 
-- Pas de navigateur web (décision D8 : Firefox n'est distribué qu'en snap ;
-  à traiter en phase 8).
+- Navigateur : Firefox en .deb depuis le dépôt de Mozilla (phase 8,
+  `aurion-mozilla-apt-source`), sans snap.
 - amd64 uniquement.
 
 ## Installateur (`aurion-calamares-settings/`)

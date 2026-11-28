@@ -3,8 +3,9 @@
 #
 # AURION OS live session (casper-bottom, runs only when booting the live
 # image; /root is the live system): put the installer launcher on the live
-# user's desktop. casper's 25adduser only does this for the installers of
-# Ubuntu's flavours.
+# user's desktop, and start the Welcome Center in its live mode, with a
+# shortcut to the installer. casper's 25adduser only does this for the
+# installers of Ubuntu's flavours.
 
 PREREQ=""
 DESCRIPTION="Adding the AURION OS installer to the desktop..."
@@ -35,5 +36,12 @@ chroot /root install -d -o "${USERNAME}" -g "${USERNAME}" "/home/${USERNAME}/Des
 # Executable: Plasma starts desktop files on the desktop only when they are.
 chroot /root install -m 0755 -o "${USERNAME}" -g "${USERNAME}" "${launcher}" \
     "/home/${USERNAME}/Desktop/aurion-installer.desktop"
+
+# plasma-welcome: reduced live wizard (no settings pages) with the installer
+# (LiveInstaller: desktop file name without .desktop).
+chroot /root install -d -o "${USERNAME}" -g "${USERNAME}" "/home/${USERNAME}/.config"
+printf '[General]\nLiveEnvironment=true\nLiveInstaller=aurion-installer\n' \
+    >"/root/home/${USERNAME}/.config/plasma-welcomerc"
+chroot /root chown "${USERNAME}:${USERNAME}" "/home/${USERNAME}/.config/plasma-welcomerc"
 
 log_end_msg

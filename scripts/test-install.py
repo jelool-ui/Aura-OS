@@ -15,8 +15,14 @@ absolute coordinates) and the keyboard (QMP), on the live desktop:
      package left (casper, installer), bootloader packages for the firmware
      type, Secure Boot still enforced (--mode secureboot), boot menu named
      AURION OS, no casper in the initramfs, graphical.target and SDDM, no
-     failed unit or crash, installer log kept; then log in on the AURION
-     login screen and check the Plasma Wayland session.
+     failed unit or crash, installer log kept, Firefox from Mozilla (no
+     snap), AURION and Mozilla APT sources; then log in on the AURION login
+     screen and check the Plasma Wayland session and the Welcome Center
+     with the AURION pages;
+  6. with --repo DIR: a signed AURION archive (scripts/publish-repo.sh,
+     signed with the key of the image's aurion-archive-keyring) is served
+     from the host; the installed system updates from it through its own
+     APT source (URI pointed at the host) and upgrades its packages.
 
 Test setup that is not part of the product, kept to a minimum:
   - "console=ttyS0" is appended to the live kernel command line (GRUB editor)
@@ -115,6 +121,14 @@ INSTALLED_CHECK = (
     " | awk '{n=split($10,p,\"/\"); print p[n]}' | paste -sd, -)"
     " installlog=$(echo \"$PW\" | sudo -S test -s /var/log/installer/calamares.log && echo yes || echo no)"
     " splash=$(basename \"$(readlink -f /usr/share/plymouth/themes/default.plymouth)\")"
+    " firefox=$(dpkg-query -W -f='${Version}' firefox 2>/dev/null)"
+    " snapd=$(dpkg-query -W -f='${db:Status-Abbrev}' snapd 2>/dev/null | cut -c1-2)"
+    " mozsrc=$(test -s /etc/apt/sources.list.d/mozilla.sources -a -s /etc/apt/preferences.d/mozilla.pref"
+    " && echo yes || echo no)"
+    " keyring=$(dpkg-query -W -f='${db:Status-Abbrev}' aurion-apt-source 2>/dev/null | cut -c1-2)"
+    " aursrc=$(grep -c '^Signed-By: /usr/share/keyrings/aurion-archive-keyring.gpg$'"
+    " /etc/apt/sources.list.d/aurion.sources 2>/dev/null)"
+    " welcomepages=$(ls /usr/share/plasma/plasma-welcome/extra-pages/ 2>/dev/null | paste -sd, -)"
     " END"
 )
 SESSION_CHECK = (
@@ -123,8 +137,16 @@ SESSION_CHECK = (
     f" shell=$(pgrep -u {USER_LOGIN} -c -x plasmashell)"
     " types=$(for s in $(loginctl list-sessions --no-legend | awk '{print $1}');"
     " do loginctl show-session $s -p Name -p Type --value | paste -sd: ; done | paste -sd, -)"
+    f" welcome=$(pgrep -u {USER_LOGIN} -c -x plasma-welcome)"
     " END"
 )
+# Run a program in the user's Plasma session (environment of plasmashell).
+IN_SESSION = (
+    f"eval \"$(tr '\\0' '\\n' </proc/$(pgrep -u {USER_LOGIN} -x plasmashell | head -n 1)/environ"
+    " | grep -E '^(WAYLAND_DISPLAY|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS|DISPLAY|XDG_SESSION_TYPE)='"
+    " | sed 's/^/export /')\""
+)
+QML_ERROR = re.compile(r"(qml|QML).*(Error|error|is not a type|ReferenceError|TypeError|not installed)")
 
 
 class Desktop:
@@ -501,6 +523,19 @@ def first_boot(args: argparse.Namespace, work: Path, out: Path, disk: Path, resu
         results["no crashed process (coredumpctl)"] = not check.get("crashes")
         results["installer log kept in /var/log/installer"] = check.get("installlog") == "yes"
         results["AURION boot splash is the default"] = check.get("splash") == "aurion.plymouth"
+        firefox = check.get("firefox", "")
+        results["Firefox is Mozilla's .deb (no snap, snapd not installed)"] = (
+            bool(firefox) and "snap" not in firefox and check.get("snapd", "") != "ii")
+        results["Mozilla APT source and pin for Firefox updates"] = check.get("mozsrc") == "yes"
+        if check.get("keyring") == "ii":
+            results["AURION APT source restricted to the AURION key"] = check.get("aursrc") == "1"
+        else:
+            print(f"[{args.mode}] note: this image has no AURION APT source (built without the archive key)",
+                  flush=True)
+        results["AURION Welcome Center pages installed"] = check.get("welcomepages") == (
+            "01-AurionAppearance.qml,02-AurionUpdates.qml")
+        if args.repo:
+            apt_update_from_archive(args, shell, results)
         # Log in on the AURION login screen (the user is preselected).
         desktop.click((SCREEN[0] // 2, SCREEN[1] // 2))
         time.sleep(2)
@@ -514,10 +549,69 @@ def first_boot(args: argparse.Namespace, work: Path, out: Path, disk: Path, resu
         results["user's graphical session is wayland"] = any(
             "wayland" in part.split(":") and USER_LOGIN in part.split(":")
             for part in session.get("types", "").split(","))
+        results["Welcome Center opened at the first login"] = session.get("welcome", "0") not in ("", "0")
+        desktop.shot("welcome-center")
+        # The AURION pages, each shown on its own (plasma-welcome --pages),
+        # with the QML messages of the run.
+        for page in ("01-AurionAppearance", "02-AurionUpdates"):
+            shell.run(f"pkill -x plasma-welcome; sleep 3; {IN_SESSION};"
+                      f" (setsid plasma-welcome --pages {page} >/tmp/{page}.log 2>&1 &)")
+            time.sleep(args.settle // 2)
+            desktop.shot(f"welcome-{page}")
+            log = shell.run(f"pgrep -c -x plasma-welcome; cat /tmp/{page}.log") or ""
+            running = re.search(r"^[1-9]\d*\s*$", log, re.M) is not None
+            errors = [line for line in log.splitlines() if QML_ERROR.search(line)]
+            if errors:
+                print(f"[{args.mode}] {page}: " + " | ".join(errors[:5]), flush=True)
+            results[f"Welcome Center page {page} opens without QML errors"] = running and not errors
+        shell.run("pkill -x plasma-welcome")
+        time.sleep(5)
         desktop.shot("installed-desktop")
         return False
     finally:
         stop_vm(vm, qmp)
+
+
+def apt_update_from_archive(args: argparse.Namespace, shell: Shell, results: dict[str, bool]) -> None:
+    """apt update + upgrade of the installed system from a signed archive served by the host."""
+    packages = (args.repo / "dists").glob("*/main/binary-amd64/Packages")
+    index = next(packages, None)
+    if index is None:
+        results["AURION archive for --repo has a Packages index"] = False
+        return
+    match = re.search(r"^Package: aurion-apt-source\n(?:.+\n)*?Version: (\S+)", index.read_text(), re.M)
+    expected = match.group(1) if match else ""
+    server = subprocess.Popen([sys.executable, "-m", "http.server", "--bind", "127.0.0.1", "--directory",
+                               str(args.repo), str(args.repo_port)],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(2)
+        # The installed APT source, URI pointed at the host (QEMU user network:
+        # 10.0.2.2); own lists and cache, the other sources are not involved.
+        apt = ("-o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=/tmp/aptt/src"
+               " -o Dir::State::Lists=/tmp/aptt/lists -o Dir::Cache::Archives=/tmp/aptt/arch"
+               " -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache=")
+        shell.run("mkdir -p /tmp/aptt/src && echo \"$PW\" | sudo -S sh -c 'mkdir -p /tmp/aptt/lists/partial"
+                  " /tmp/aptt/arch/partial && chown _apt /tmp/aptt/lists/partial /tmp/aptt/arch/partial'"
+                  f" && sed 's|^URIs: .*|URIs: http://10.0.2.2:{args.repo_port}/|'"
+                  " /etc/apt/sources.list.d/aurion.sources >/tmp/aptt/src/aurion.sources")
+        update = shell.run(f"echo \"$PW\" | sudo -S apt-get {apt} update 2>&1 | sed 's/^/APT: /'", 300) or ""
+        verified = re.search(r"^APT: (Get|Hit):\d+ http://10\.0\.2\.2\S* \S+ InRelease", update, re.M)
+        warnings = re.findall(r"^APT: [WE]: .*", update, re.M)
+        if warnings:
+            print(f"[{args.mode}] apt update: " + " | ".join(warnings[:3]), flush=True)
+        results["apt update from the AURION archive: signature verified"] = bool(verified) and not warnings
+        upgrade = shell.run(f"echo \"$PW\" | sudo -S apt-get {apt} install -y -q --only-upgrade"
+                            " aurion-archive-keyring aurion-apt-source >/dev/null 2>&1;"
+                            " dpkg-query -W -f='VERSION=${Version}\\n' aurion-apt-source", 600) or ""
+        version = re.search(r"^VERSION=(\S+)", upgrade, re.M)
+        installed = version.group(1) if version else ""
+        print(f"[{args.mode}] AURION archive: aurion-apt-source {installed} (archive: {expected})", flush=True)
+        results[f"upgrade from the AURION archive (aurion-apt-source {expected})"] = (
+            bool(expected) and installed == expected)
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
 
 
 def boot_installed(args: argparse.Namespace, work: Path, out: Path, disk: Path, results: dict[str, bool]) -> None:
@@ -545,6 +639,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--page-timeout", type=int, default=240, help="seconds for an installer page to appear")
     parser.add_argument("--keep", action="store_true",
                         help="keep the work directory (installed disk, UEFI variables) and print its path")
+    parser.add_argument("--repo", type=Path, metavar="DIR",
+                        help="signed AURION archive to update the installed system from (served on the host)")
+    parser.add_argument("--repo-port", type=int, default=8766)
     parser.add_argument("--first-boot-only", type=Path, metavar="WORKDIR",
                         help="skip the installation: boot and check the disk kept by an earlier --keep run")
     args = parser.parse_args(argv)

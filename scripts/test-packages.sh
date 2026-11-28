@@ -20,6 +20,11 @@
 #      installation with --full), without any Kubuntu branding package
 #   5. aurion-calamares-settings: Calamares configuration, modules present
 #      in Calamares, branding, launcher, casper script; install and purge
+#   6. aurion-mozilla-apt-source: Mozilla source and key, APT selects
+#      Mozilla's Firefox and never Ubuntu's snap wrapper (network needed);
+#      purge disables the source
+#   7. aurion-welcome-pages: plasma-welcome intro and pages; purge
+#   (aurion-archive-keyring and aurion-apt-source: scripts/test-repo.sh)
 #
 # Exit codes: 0 = all scenarios passed, 1 = a check failed, 2 = usage error.
 
@@ -104,6 +109,15 @@ sddm_assets_exist() {
 }
 # Every module of /etc/calamares/settings.conf (instances by their module
 # name) exists in the installed Calamares.
+# The firefox candidate is pinned at 1000 and comes from packages.mozilla.org.
+firefox_from_mozilla() {
+    local policy candidate
+    policy="$(apt-cache policy firefox)"
+    candidate="$(sed -n 's/^  Candidate: //p' <<<"${policy}")"
+    [[ -n "${candidate}" && "${candidate}" != "(none)" && "${candidate}" != *snap* ]] \
+        && grep -A1 -F " ${candidate} 1000" <<<"${policy}" | grep -q 'packages.mozilla.org'
+}
+
 calamares_modules_exist() {
     local module dir=/usr/lib/x86_64-linux-gnu/calamares/modules
     while read -r module; do
@@ -291,6 +305,38 @@ check "casper script for the live desktop launcher installed" \
 apt_quiet purge -y aurion-calamares-settings
 check "installer configuration removed by purge" \
     test ! -e "${cal}/settings.conf" -a ! -e "${cal}/branding/aurion" -a ! -e /usr/bin/aurion-installer
+
+log_info "Scenario 6 — aurion-mozilla-apt-source"
+apt_quiet install -y --no-install-recommends "$(deb aurion-mozilla-apt-source)"
+check "Mozilla source restricted to Mozilla's key" \
+    grep -qx 'Signed-By: /usr/share/keyrings/packages.mozilla.org.asc' /etc/apt/sources.list.d/mozilla.sources
+check "Mozilla key is the documented one" sh -c "gpg --batch --with-colons --show-keys \
+    /usr/share/keyrings/packages.mozilla.org.asc 2>/dev/null | grep -qx 'fpr:::::::::35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3:'"
+apt_quiet update
+check "Firefox candidate comes from Mozilla (priority 1000)" firefox_from_mozilla
+check "Ubuntu's snap wrapper is never selected" sh -c "! apt-cache policy firefox | grep -q 'Candidate: 1:.*snap'"
+apt_quiet purge -y aurion-mozilla-apt-source
+check "Mozilla source, key and preferences removed by purge" test ! -e /etc/apt/sources.list.d/mozilla.sources \
+    -a ! -e /etc/apt/preferences.d/mozilla.pref -a ! -e /usr/share/keyrings/packages.mozilla.org.asc
+apt_quiet update
+
+log_info "Scenario 7 — aurion-welcome-pages"
+apt_quiet install -y --no-install-recommends "$(deb aurion-branding)" "$(deb aurion-plasma-theme)" \
+    "$(deb aurion-look-and-feel)" "$(deb aurion-welcome-pages)"
+welcome=/usr/share/plasma/plasma-welcome
+check "intro customisation names the product (English and French)" \
+    sh -c "grep -q '^Name=.*${AURION_NAME}' ${welcome}/intro-customization.desktop && grep -q '^Name\[fr\]=' ${welcome}/intro-customization.desktop"
+check "intro icon is the AURION logo" grep -qx 'Icon=aurion-logo' "${welcome}/intro-customization.desktop"
+check "extra pages installed" test -s "${welcome}/extra-pages/01-AurionAppearance.qml" \
+    -a -s "${welcome}/extra-pages/02-AurionUpdates.qml"
+check "theme previews used by the Appearance page exist" \
+    test -s /usr/share/plasma/look-and-feel/org.aurion.desktop/contents/previews/preview.png \
+    -a -s /usr/share/plasma/look-and-feel/org.aurion.light.desktop/contents/previews/preview.png
+check "plasma-apply-lookandfeel available" test -x /usr/bin/plasma-apply-lookandfeel
+apt_quiet purge -y aurion-welcome-pages
+check "welcome pages removed by purge" test ! -e "${welcome}/intro-customization.desktop" \
+    -a ! -e "${welcome}/extra-pages/01-AurionAppearance.qml"
+apt_quiet purge -y aurion-look-and-feel aurion-plasma-theme aurion-branding
 
 echo
 if [[ ${failures} -eq 0 ]]; then

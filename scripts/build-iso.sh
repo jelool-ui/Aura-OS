@@ -30,6 +30,11 @@ set -Eeuo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 MIRROR="${AURION_MIRROR:-http://archive.ubuntu.com/ubuntu}"
+# Optional CA bundle for APT's HTTPS sources during the build only (networks
+# that intercept HTTPS with their own CA); removed before the image is made.
+BUILD_CA_BUNDLE="${AURION_BUILD_CA_BUNDLE:-}"
+BUILD_CA_PATH=/etc/apt/aurion-build-ca.pem
+BUILD_CA_CONF=/etc/apt/apt.conf.d/99aurion-build-ca
 CONFIG_DIR="${AURION_ROOT}/installer/iso"
 DEBS_DIR="${AURION_ROOT}/out/debs"
 OUT_DIR="${AURION_ROOT}/out"
@@ -51,7 +56,10 @@ Build the AURION OS live ISO into ${OUT_DIR#"${AURION_ROOT}/"}/ (root, Ubuntu 26
 
   --keep     Keep build/iso/ (chroot and image tree) after a successful build.
 
-Environment: AURION_MIRROR (default ${MIRROR}).
+Environment: AURION_MIRROR (default ${MIRROR});
+AURION_BUILD_CA_BUNDLE: CA bundle for APT's HTTPS sources during the build
+(proxy that intercepts HTTPS), never left in the image;
+AURION_RELEASE=1: release build (archive keyring required, ISO < 2 GiB).
 EOF
 }
 
@@ -161,17 +169,49 @@ Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 EOF
     : >"${CHROOT}/etc/apt/sources.list"
     echo "deb [trusted=yes] file:/aurion-repo ./" >"${CHROOT}/etc/apt/sources.list.d/aurion-build.list"
+    if [[ -n "${BUILD_CA_BUNDLE}" ]]; then
+        [[ -s "${BUILD_CA_BUNDLE}" ]] || die "AURION_BUILD_CA_BUNDLE: ${BUILD_CA_BUNDLE} not found"
+        install -m 0644 "${BUILD_CA_BUNDLE}" "${CHROOT}${BUILD_CA_PATH}"
+        echo "Acquire::https::CaInfo \"${BUILD_CA_PATH}\";" >"${CHROOT}${BUILD_CA_CONF}"
+        log_warn "APT uses ${BUILD_CA_BUNDLE} for HTTPS during the build (removed from the image)"
+    fi
     # Do not start services inside the chroot.
     printf '#!/bin/sh\nexit 101\n' >"${CHROOT}/usr/sbin/policy-rc.d"
     chmod +x "${CHROOT}/usr/sbin/policy-rc.d"
 
     mapfile -t packages < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "${CONFIG_DIR}/packages.list")
+    # The AURION archive (key + APT source) when its public key exists;
+    # required for a release (AURION_RELEASE=1).
+    if compgen -G "${REPO}/aurion-apt-source_*_all.deb" >/dev/null; then
+        packages+=(aurion-apt-source)
+    elif [[ "${AURION_RELEASE:-0}" == 1 ]]; then
+        die "aurion-apt-source not built (no archive key): see scripts/make-signing-key.sh"
+    else
+        log_warn "aurion-apt-source not built (no archive key yet): the image has no AURION APT source"
+    fi
+    # Packages that only add APT sources go first, so that the packages of
+    # those sources (Firefox from Mozilla) can be installed.
+    local sources=() package
+    for package in "${packages[@]}"; do
+        [[ "${package}" == *-apt-source && "${package}" != aurion-apt-source ]] && sources+=("${package}")
+    done
     log_info "Installing ${#packages[@]} packages and their dependencies"
     {
         in_chroot apt-get update
         in_chroot apt-get -y full-upgrade
+        if [[ ${#sources[@]} -gt 0 ]]; then
+            in_chroot apt-get install -y --no-install-recommends "${sources[@]}"
+            in_chroot apt-get update
+        fi
         in_chroot apt-get install -y --no-install-recommends "${packages[@]}"
     } >"${WORK}/apt.log" 2>&1 || { tail -n 30 "${WORK}/apt.log" >&2; die "package installation failed"; }
+    # Firefox must be Mozilla's build, never Ubuntu's snap wrapper.
+    # shellcheck disable=SC2016  # dpkg-query fields
+    in_chroot dpkg-query -W -f='${Version}\n' firefox | grep -qv snap \
+        || die "firefox is not Mozilla's .deb (check aurion-mozilla-apt-source)"
+    # shellcheck disable=SC2016  # dpkg-query fields
+    ! in_chroot dpkg-query -W -f='${db:Status-Abbrev}\n' snapd 2>/dev/null | grep -q '^ii' \
+        || die "snapd was pulled into the image"
     log_ok "$(in_chroot dpkg-query -W -f='.\n' | wc -l) packages installed"
 }
 
@@ -202,7 +242,9 @@ fetch_pool() {
 configure() {
     log_info "3/6 Live configuration"
     install -m 0644 "${CONFIG_DIR}/casper.conf" "${CHROOT}/etc/casper.conf"
-    rm -f "${CHROOT}/etc/apt/sources.list.d/aurion-build.list" "${CHROOT}/usr/sbin/policy-rc.d"
+    rm -f "${CHROOT}/etc/apt/sources.list.d/aurion-build.list" "${CHROOT}/usr/sbin/policy-rc.d" \
+        "${CHROOT}${BUILD_CA_PATH}" "${CHROOT}${BUILD_CA_CONF}"
+    [[ ! -e "${CHROOT}${BUILD_CA_PATH}" && ! -e "${CHROOT}${BUILD_CA_CONF}" ]] || die "build CA bundle left in the image"
     umount "${CHROOT}/aurion-repo"
     mounted=("${mounted[@]/"${CHROOT}/aurion-repo"}")
     rmdir "${CHROOT}/aurion-repo"
@@ -247,8 +289,10 @@ make_live() {
     cp "${kernel}" "${IMAGE}/casper/vmlinuz"
     cp "${initrd}" "${IMAGE}/casper/initrd"
     du -sx --block-size=1 "${CHROOT}" | cut -f1 >"${IMAGE}/casper/filesystem.size"
+    # zstd 19 with 1 MiB blocks: the image must stay under GitHub's 2 GiB
+    # limit for a release file (make_iso), decompression stays fast.
     mksquashfs "${CHROOT}" "${IMAGE}/casper/filesystem.squashfs" -noappend -comp zstd \
-        -Xcompression-level 15 -quiet >"${WORK}/squashfs.log" 2>&1 \
+        -Xcompression-level 19 -b 1M -quiet >"${WORK}/squashfs.log" 2>&1 \
         || { tail -n 20 "${WORK}/squashfs.log" >&2; die "mksquashfs failed"; }
     log_ok "filesystem.squashfs: $(du -h "${IMAGE}/casper/filesystem.squashfs" | cut -f1)"
 
@@ -307,6 +351,13 @@ make_iso() {
         -eltorito-alt-boot -e '--interval:appended_partition_2:::' -no-emul-boot \
         "${IMAGE}" >"${WORK}/xorriso.log" 2>&1 \
         || { tail -n 20 "${WORK}/xorriso.log" >&2; die "xorriso failed"; }
+    # GitHub refuses release files of 2 GiB or more.
+    local size limit=$((2 * 1024 * 1024 * 1024))
+    size="$(stat -c %s "${iso}")"
+    if [[ ${size} -ge ${limit} ]]; then
+        [[ "${AURION_RELEASE:-0}" == 1 ]] && die "ISO is ${size} bytes: GitHub release files must be under 2 GiB"
+        log_warn "ISO is ${size} bytes: too large for a GitHub release file (2 GiB)"
+    fi
     (cd "${OUT_DIR}" && sha256sum "$(basename "${iso}")" >"$(basename "${iso}").sha256")
     log_ok "$(basename "${iso}"): $(du -h "${iso}" | cut -f1)"
     log_ok "SHA-256: $(cut -d' ' -f1 "${iso}.sha256")"

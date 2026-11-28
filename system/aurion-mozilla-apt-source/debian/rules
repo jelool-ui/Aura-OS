@@ -1,0 +1,27 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# files/packages.mozilla.org.asc is Mozilla's public repository key, as
+# published at https://packages.mozilla.org/apt/repo-signing-key.gpg; the
+# build refuses any other key (fingerprint documented by Mozilla).
+
+PKG := debian/aurion-mozilla-apt-source
+MOZILLA_FPR := 35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3
+GPG := GNUPGHOME=$(CURDIR)/build/gnupg gpg --batch --quiet
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	mkdir -p -m 0700 build/gnupg
+	! grep -q 'PRIVATE KEY BLOCK' files/packages.mozilla.org.asc
+	test "$$($(GPG) --with-colons --show-keys files/packages.mozilla.org.asc | awk -F: '$$1 == "fpr" {print $$10}')" \
+	    = "$(MOZILLA_FPR)"
+
+override_dh_auto_install:
+	install -D -m 0644 files/packages.mozilla.org.asc $(PKG)/usr/share/keyrings/packages.mozilla.org.asc
+	install -D -m 0644 files/mozilla.sources $(PKG)/etc/apt/sources.list.d/mozilla.sources
+	install -D -m 0644 files/mozilla.pref $(PKG)/etc/apt/preferences.d/mozilla.pref
+
+override_dh_auto_clean:
+	rm -rf build
