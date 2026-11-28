@@ -401,8 +401,17 @@ def install(args: argparse.Namespace, work: Path, out: Path, disk: Path, results
             " && sudo umount /mnt && echo GETTY-OK") if device else ""
         results["serial console enabled on the installed system (test setup)"] = bool(
             enabled and re.search(r"^GETTY-OK", enabled, re.M))
+        # Power off. casper asks for the medium to be removed first (as on
+        # Ubuntu): answer on the console.
+        mark = serial.mark()
         shell.run("sudo systemctl poweroff", 30)
-        vm.wait(timeout=600)
+        if serial.wait_for(re.compile(r"remove the installation medium", re.I), 900, mark):
+            serial.send("")
+        try:
+            vm.wait(timeout=600)
+        except subprocess.TimeoutExpired:
+            results["live system powered off after the installation"] = False
+            return False
         return results["serial console enabled on the installed system (test setup)"]
     finally:
         stop_vm(vm, qmp)
@@ -502,6 +511,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--settle", type=int, default=90, help="seconds for a desktop to settle")
     parser.add_argument("--step-wait", type=int, default=10, help="seconds after each installer action")
     parser.add_argument("--page-timeout", type=int, default=240, help="seconds for an installer page to appear")
+    parser.add_argument("--keep", action="store_true",
+                        help="keep the work directory (installed disk, UEFI variables) and print its path")
+    parser.add_argument("--first-boot-only", type=Path, metavar="WORKDIR",
+                        help="skip the installation: boot and check the disk kept by an earlier --keep run")
     args = parser.parse_args(argv)
 
     if not args.iso.is_file():
@@ -513,19 +526,30 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     out = args.out / args.mode
     out.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="aurion-install-test-"))
-    disk = work / "disk.qcow2"
     results: dict[str, bool] = {}
-    try:
-        subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", str(disk), args.disk_size], check=True)
-        print(f"[{args.mode}] QEMU ({'KVM' if Path('/dev/kvm').exists() else 'TCG emulation'}), "
-              f"empty {args.disk_size} disk", flush=True)
-        if install(args, work, out, disk, results):
-            if args.mode in iso_test.FIRMWARE:
-                shutil.copyfile(work / "OVMF_VARS.fd", work / "installed-vars.fd")
-            first_boot(args, work, out, disk, results)
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
+    if args.first_boot_only:
+        work = args.first_boot_only
+        disk = work / "disk.qcow2"
+        if not disk.is_file():
+            print(f"no installed disk in {work}", file=sys.stderr)
+            return 2
+        first_boot(args, work, out, disk, results)
+    else:
+        work = Path(tempfile.mkdtemp(prefix="aurion-install-test-"))
+        disk = work / "disk.qcow2"
+        try:
+            subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", str(disk), args.disk_size], check=True)
+            print(f"[{args.mode}] QEMU ({'KVM' if Path('/dev/kvm').exists() else 'TCG emulation'}), "
+                  f"empty {args.disk_size} disk", flush=True)
+            if install(args, work, out, disk, results):
+                if args.mode in iso_test.FIRMWARE:
+                    shutil.copyfile(work / "OVMF_VARS.fd", work / "installed-vars.fd")
+                first_boot(args, work, out, disk, results)
+        finally:
+            if args.keep:
+                print(f"[{args.mode}] work directory kept: {work}")
+            else:
+                shutil.rmtree(work, ignore_errors=True)
     for check, ok in results.items():
         print(f"[{args.mode}] {'OK  ' if ok else 'FAIL'} {check}")
     print(f"[{args.mode}] screenshots and serial logs: {out}")
