@@ -5,7 +5,9 @@
 The real installer is driven like a user would, with the mouse (USB tablet,
 absolute coordinates) and the keyboard (QMP), on the live desktop:
   1. boot the live image (as scripts/test-iso.py does) with an empty disk;
-  2. double-click "Install AURION OS" on the live desktop;
+  2. start the installer as a user would: the "Install AURION OS" button of
+     the Welcome Center, which opens in its live mode, or else the icon of
+     the live desktop (double-click);
   3. Calamares: Welcome, Location, Keyboard (defaults), Partitions ("Erase
      disk", automatic layout), Users (name, login, host name, password),
      Summary, "Install now"; wait for the result in the installer log;
@@ -67,6 +69,9 @@ INSTALL_NOW = (747, 427)
 PASSWORD_STATUS = (709, 266)
 # Live desktop: first icon (top left).
 DESKTOP_LAUNCHER = (57, 40)
+# "Install AURION OS" button of the Welcome Center's live page (window
+# centred at its default size).
+WELCOME_INSTALL = (640, 430)
 # Installer sidebar: the current page is drawn with the AURION accent colour
 # (SidebarBackgroundCurrent in branding.desc); this is how the test knows
 # which page is shown before it acts on it.
@@ -352,9 +357,17 @@ def install(args: argparse.Namespace, work: Path, out: Path, disk: Path, results
         time.sleep(5)
         desktop.shot("live-desktop")
 
-        desktop.click(DESKTOP_LAUNCHER, double=True)
-        print(f"[{args.mode}] installer started from the desktop launcher", flush=True)
-        opened = desktop.wait_page("welcome", args.timeout)
+        welcome = shell.run(f"pgrep -u {iso_test.LIVE_USER} -c -x plasma-welcome") or ""
+        if re.search(r"^[1-9]\d*\s*$", welcome, re.M):
+            # The live Welcome Center has the focus: use its installer button.
+            desktop.click(WELCOME_INSTALL)
+            print(f"[{args.mode}] installer started from the Welcome Center (live page)", flush=True)
+            opened = desktop.wait_page("welcome", args.timeout)
+            results["Welcome Center live page starts the installer"] = opened
+        else:
+            desktop.click(DESKTOP_LAUNCHER, double=True)
+            print(f"[{args.mode}] installer started from the desktop launcher", flush=True)
+            opened = desktop.wait_page("welcome", args.timeout)
         results["installer window opened (Welcome page)"] = opened
         if not opened:
             desktop.shot("no-installer")
