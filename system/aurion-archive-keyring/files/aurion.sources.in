@@ -1,0 +1,8 @@
+# AURION OS package archive (aurion-apt-source).
+# Ubuntu packages keep coming from the Ubuntu sources; this archive only
+# carries the aurion-* packages, signed with the AURION OS key.
+Types: deb
+URIs: @AURION_REPO_URL@
+Suites: @AURION_SUITE@
+Components: main
+Signed-By: /usr/share/keyrings/aurion-archive-keyring.gpg

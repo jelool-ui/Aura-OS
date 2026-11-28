@@ -11,6 +11,10 @@
 # Rules-Requires-Root: no) and checked with lintian. Resulting .deb files
 # are collected in out/debs/.
 #
+# aurion-archive-keyring is built only when the archive public key exists
+# (or AURION_ARCHIVE_KEY names one); AURION_REQUIRE_ARCHIVE_KEY=1 makes a
+# missing key an error.
+#
 # Exit codes: 0 = all built and lintian-clean, 1 = build or lintian failure,
 #             2 = usage error.
 
@@ -97,8 +101,27 @@ for entry in "${packages[@]}"; do
     stage="${BUILD_DIR:?}/${name:?}"
     log_info "Building ${name} (${src#"${AURION_ROOT}/"})"
 
+    # The archive keyring needs the maintainer's public key (see
+    # system/aurion-archive-keyring/keys/README.md); AURION_ARCHIVE_KEY
+    # stages another public key file instead (tests). Without a key the
+    # package is skipped, unless AURION_REQUIRE_ARCHIVE_KEY=1 (release).
+    key_file="${src}/keys/aurion-archive-keyring.asc"
+    [[ -n "${AURION_ARCHIVE_KEY:-}" ]] && key_file="${AURION_ARCHIVE_KEY}"
+    if [[ "${name}" == aurion-archive-keyring && ! -s "${key_file}" ]]; then
+        if [[ "${AURION_REQUIRE_ARCHIVE_KEY:-0}" == 1 ]]; then
+            log_error "${name}: no public key (${key_file#"${AURION_ROOT}/"}), see scripts/make-signing-key.sh"
+            status=1
+        else
+            log_warn "${name}: skipped, no public key yet (see scripts/make-signing-key.sh)"
+        fi
+        continue
+    fi
+
     rm -rf -- "${stage}"
     cp -a "${src}" "${stage}"
+    if [[ "${name}" == aurion-archive-keyring ]]; then
+        cp "${key_file}" "${stage}/keys/aurion-archive-keyring.asc"
+    fi
     cp "${AURION_ROOT}/aurion.conf" "${stage}/aurion.conf"
     for input in "${SHARED_INPUTS[@]}"; do
         mkdir -p "${stage}/shared/$(dirname "${input}")"

@@ -10,3 +10,4 @@ fakeroot|fakeroot|Root-less package builds
 rsvg-convert|librsvg2-bin|Render SVG artwork to PNG (aurion-branding)
 -|plymouth-theme-spinner|Boot splash password-dialog images (aurion-branding build)
 -|qt6-l10n-tools|Compile the installer slideshow translations (aurion-calamares-settings build)
+gpg|gpg|Check and dearmor the archive public key (aurion-archive-keyring build)

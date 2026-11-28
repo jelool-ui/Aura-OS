@@ -1,0 +1,31 @@
+Source: aurion-archive-keyring
+Section: misc
+Priority: important
+Maintainer: AURION OS Project <noreply@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), gpg
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/jelool-ui/Aura-OS
+Vcs-Browser: https://github.com/jelool-ui/Aura-OS
+Vcs-Git: https://github.com/jelool-ui/Aura-OS.git
+
+Package: aurion-archive-keyring
+Architecture: all
+Multi-Arch: foreign
+Depends: ${misc:Depends}
+Description: OpenPGP key of the AURION OS archive
+ Public key used by APT to verify the AURION OS package archive, in
+ /usr/share/keyrings for use with Signed-By. The key alone does not enable
+ the archive: aurion-apt-source does.
+
+Package: aurion-apt-source
+Architecture: all
+Multi-Arch: foreign
+Depends: aurion-archive-keyring (= ${source:Version}), ${misc:Depends}
+Description: APT source of the AURION OS archive
+ deb822 source that enables the AURION OS package archive (suite of the
+ Ubuntu base, component main), restricted to the AURION OS key with
+ Signed-By. Updates of the aurion-* packages are installed from this
+ archive; Ubuntu packages keep coming from the Ubuntu archive.
+ .
+ Removing this package disables the archive.

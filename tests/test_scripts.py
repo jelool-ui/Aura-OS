@@ -100,7 +100,7 @@ class TestCheckDeps(TempDirTestCase):
     def test_list_profiles(self) -> None:
         result = run_script("check-deps.sh", "--list")
         self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stdout.split(), ["core", "desktop", "iso", "lint", "packaging", "vm"])
+        self.assertEqual(result.stdout.split(), ["core", "desktop", "iso", "lint", "packaging", "repo", "vm"])
 
     def test_help(self) -> None:
         result = run_script("check-deps.sh", "--help")

@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Profile "repo": signed APT archive (scripts/publish-repo.sh, scripts/test-repo.sh)
+# and the maintainer's key (scripts/make-signing-key.sh).
+# Format: <command>|<apt package>|<description>   ("-" as command = check the package only)
+gpg|gpg|OpenPGP signing of the archive (InRelease, Release.gpg)
+gpgv|gpgv|Verification of the signed archive
+apt-ftparchive|apt-utils|Packages and Release indexes
+xz|xz-utils|Compressed Packages index
+dpkg-deb|dpkg|Package metadata

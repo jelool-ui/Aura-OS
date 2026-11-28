@@ -65,6 +65,11 @@ jobs:
             echo "::error::Files that look like secrets are tracked by Git."
             exit 1
           fi
+          # OpenPGP secret keys (the archive key is public only).
+          if git grep -l 'BEGIN PGP PRIVATE KEY BLOCK' -- ':!.github/workflows/validate.yml'; then
+            echo "::error::An OpenPGP secret key is tracked by Git."
+            exit 1
+          fi
 
   packages:
     name: Packages — build, lintian, lifecycle (Ubuntu 26.04)
@@ -95,6 +100,11 @@ jobs:
 
       - name: Lifecycle tests (install, upgrade, remove, purge)
         run: ./scripts/test-packages.sh --yes
+
+      - name: Signed APT archive (throwaway key, local server)
+        run: |
+          ./scripts/check-deps.sh --profile repo --install
+          ./scripts/test-repo.sh --yes
 
       - name: Kubuntu drift (informational, see kubuntu-drift.yml)
         run: |
