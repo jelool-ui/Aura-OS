@@ -16,7 +16,7 @@ ordinateurs de bureau et portables.
 
 | | |
 |---|---|
-| **Statut** | Phase 6 — image live amorçable (BIOS, UEFI, Secure Boot) avec le bureau AURION ; installateur à venir |
+| **Statut** | Phase 7 — image live amorçable et installateur Calamares : installation hors ligne vérifiée en BIOS, UEFI et Secure Boot |
 | **Version** | 0.1.0 (développement) — nom de code `lumen` |
 | **Base** | Ubuntu 26.04 LTS « resolute », amd64 |
 | **Bureau** | KDE Plasma 6.6 / Qt 6.10 / KF 6.24 (paquets Ubuntu 26.04), session Wayland |

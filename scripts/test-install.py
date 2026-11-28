@@ -106,6 +106,11 @@ INSTALLED_CHECK = (
     " graphical=$(systemctl is-active graphical.target)"
     " dm=$(systemctl is-active display-manager)"
     " failed=$(systemctl --failed --no-legend --plain | awk '{print $1}' | paste -sd, -)"
+    # fwupd-refresh downloads firmware metadata (LVFS) hourly; behind a
+    # network that intercepts HTTPS with its own CA (some CI sandboxes) it
+    # fails on the certificate. Offline it succeeds. Count that cause.
+    " fwupdtls=$(systemctl is-failed -q fwupd-refresh.service && echo \"$PW\" | sudo -S -u fwupd-refresh"
+    " fwupdmgr refresh 2>&1 | grep -c 'certificate signer not trusted')"
     " crashes=$(echo \"$PW\" | sudo -S coredumpctl list --no-legend --no-pager -q 2>/dev/null"
     " | awk '{n=split($10,p,\"/\"); print p[n]}' | paste -sd, -)"
     " installlog=$(echo \"$PW\" | sudo -S test -s /var/log/installer/calamares.log && echo yes || echo no)"
@@ -485,7 +490,14 @@ def first_boot(args: argparse.Namespace, work: Path, out: Path, disk: Path, resu
         results["root filesystem is ext4"] = check.get("rootfs") == "ext4"
         results["graphical.target active"] = check.get("graphical") == "active"
         results["display manager (SDDM) active"] = check.get("dm") == "active"
-        results["no failed systemd unit"] = not check.get("failed")
+        failed = [unit for unit in check.get("failed", "").split(",") if unit]
+        if "fwupd-refresh.service" in failed and check.get("fwupdtls", "0") not in ("", "0"):
+            # Not a defect of the system under test: the test network
+            # replaces the LVFS server's certificate (see INSTALLED_CHECK).
+            print(f"[{args.mode}] note: fwupd-refresh.service failed only because the network intercepts"
+                  " HTTPS (untrusted certificate for the LVFS server); ignored", flush=True)
+            failed.remove("fwupd-refresh.service")
+        results["no failed systemd unit"] = not failed
         results["no crashed process (coredumpctl)"] = not check.get("crashes")
         results["installer log kept in /var/log/installer"] = check.get("installlog") == "yes"
         results["AURION boot splash is the default"] = check.get("splash") == "aurion.plymouth"

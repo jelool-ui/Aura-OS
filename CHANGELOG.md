@@ -26,6 +26,13 @@ projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 - `lint.sh` vérifie le diaporama de l'installateur avec `qmllint`.
 
 ### Corrigé — phase 7
+- Installation UEFI : `grub-pc` n'est plus purgé lors de son remplacement
+  par `grub-efi-amd64` (la purge supprimait `/etc/default/grub` et le menu
+  perdait le nom « AURION OS ») ; le remplacement a lieu avant `grubcfg`.
+- `test-install.py` : nouveau démarrage du disque installé si QEMU lui-même
+  plante (erreur de l'émulateur TCG observée une fois) ; un échec de
+  `fwupd-refresh` dû uniquement à un réseau qui intercepte HTTPS (certificat
+  du serveur LVFS non reconnu) n'est pas compté comme un défaut du système.
 - `test_iso` : le test « build-iso.sh exige root » lançait un vrai build
   lorsqu'il était exécuté en root ; il est ignoré dans ce cas.
 

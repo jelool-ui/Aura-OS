@@ -1,6 +1,6 @@
 # installer/ — image live et installateur
 
-**État : ✅ image live amorçable (phase 6) ; 🟡 installateur Calamares (phase 7, en cours de validation).**
+**État : ✅ image live amorçable (phase 6) ; ✅ installateur Calamares (phase 7).**
 
 ## Image live (`iso/`)
 
@@ -155,3 +155,11 @@ Secure Boot et BIOS.
 Préparation propre au test (hors produit) : console série du live, répétition
 des touches désactivée dans la session live (l'émulation retarde les
 relâchements de touches), getty sur `ttyS0` du système installé.
+
+Résultats (0.1.0, émulation TCG) : installation et premier démarrage réussis
+en BIOS, UEFI et Secure Boot. Le test ne compte pas comme défaut un échec de
+`fwupd-refresh` (téléchargement horaire des métadonnées de micrologiciels
+LVFS) causé uniquement par un réseau qui intercepte HTTPS avec sa propre
+autorité de certification, comme le bac à sable où il a été développé ; sans
+réseau, le service se termine normalement. Le chiffrement LUKS2 n'est pas
+encore couvert par le test automatique.
