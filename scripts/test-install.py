@@ -457,7 +457,7 @@ def install(args: argparse.Namespace, work: Path, out: Path, disk: Path, results
         if serial.wait_for(re.compile(r"remove the installation medium", re.I), 900, mark):
             serial.send("")
         try:
-            vm.wait(timeout=600)
+            vm.wait(timeout=1200)
         except subprocess.TimeoutExpired:
             results["live system powered off after the installation"] = False
             return False
@@ -652,7 +652,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tcg-cpu", default=iso_test.TCG_CPU)
     parser.add_argument("--grub-wait", type=int, default=90)
     parser.add_argument("--timeout", type=int, default=1500, help="seconds for each boot")
-    parser.add_argument("--install-timeout", type=int, default=5400)
+    parser.add_argument("--install-timeout", type=int, default=9000,
+                        help="seconds for the installation (about 90 minutes with TCG on 4 CPUs)")
     parser.add_argument("--settle", type=int, default=90, help="seconds for a desktop to settle")
     parser.add_argument("--step-wait", type=int, default=10, help="seconds after each installer action")
     parser.add_argument("--page-timeout", type=int, default=240, help="seconds for an installer page to appear")
