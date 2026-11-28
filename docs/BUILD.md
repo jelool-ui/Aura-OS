@@ -27,6 +27,7 @@ amorçable (BIOS, UEFI, Secure Boot) et tests de démarrage dans QEMU.
 | `make test-packages` / `./scripts/test-packages.sh --yes [--full]` | **Destructif** : tests d'installation, mise à jour, suppression et purge (système 26.04 jetable, root) |
 | `make iso` / `sudo ./scripts/build-iso.sh` | Construit `out/aurion-<version>-amd64.iso` à partir de `out/debs/` et de l'archive Ubuntu (root, 26.04) |
 | `make test-iso` / `python3 scripts/test-iso.py --iso … --mode uefi\|secureboot\|bios` | Démarre l'ISO dans QEMU et vérifie la session live Plasma Wayland |
+| `make test-install` / `python3 scripts/test-install.py --iso … --mode uefi\|secureboot\|bios` | Installe l'ISO sur un disque virtuel avec l'installateur réel, démarre le système installé et le vérifie |
 
 ## Profils de dépendances
 
@@ -165,6 +166,10 @@ sudo ./scripts/build-iso.sh
 
 ```bash
 make test-iso
+```
+
+```bash
+make test-install
 ```
 
 Depuis un autre hôte, construire dans un conteneur 26.04 privilégié (accès aux

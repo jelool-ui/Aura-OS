@@ -4,7 +4,7 @@
 .DEFAULT_GOAL := help
 AURION_VERSION := $(shell sed -n 's/^AURION_VERSION="\(.*\)"$$/\1/p' aurion.conf)
 ISO ?= out/aurion-$(AURION_VERSION)-amd64.iso
-.PHONY: help env deps deps-all lint test check packages test-packages iso test-iso
+.PHONY: help env deps deps-all lint test check packages test-packages iso test-iso test-install
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -38,4 +38,9 @@ iso: ## Build the live ISO into out/ (root, Ubuntu 26.04, run `make packages` fi
 test-iso: ## Boot the ISO (ISO=path) in QEMU (UEFI, Secure Boot, BIOS) and check the live desktop
 	for mode in uefi secureboot bios; do \
 	    python3 scripts/test-iso.py --iso $(ISO) --mode $$mode || exit 1; \
+	done
+
+test-install: ## Install the ISO (ISO=path) on a virtual disk with the real installer, boot it, check it
+	for mode in uefi secureboot bios; do \
+	    python3 scripts/test-install.py --iso $(ISO) --mode $$mode || exit 1; \
 	done

@@ -1,6 +1,6 @@
 # installer/ — image live et installateur
 
-**État : ✅ image live amorçable (phase 6) ; 🟡 installateur Calamares (phase 7).**
+**État : ✅ image live amorçable (phase 6) ; 🟡 installateur Calamares (phase 7, en cours de validation).**
 
 ## Image live (`iso/`)
 
@@ -79,23 +79,76 @@ version avec des liens vers les images de `spinner` repassait en mode texte).
 
 - Pas de navigateur web (décision D8 : Firefox n'est distribué qu'en snap ;
   à traiter en phase 8).
-- Pas d'installateur : l'image sert à essayer le système (phase 7).
 - amd64 uniquement.
 
-## Installateur Calamares (phase 7)
+## Installateur (`aurion-calamares-settings/`)
 
-Fournir l'installateur graphique de la session live avec **Calamares 3.3.14**
-(paquet resolute).
+Installateur graphique **Calamares 3.3.14** (paquet resolute), lancé depuis
+l'icône « Installer AURION OS » du bureau live ou depuis le menu.
 
-| Paquet prévu | Contenu |
+### Pages et étapes
+
+| Pages | Bienvenue (configuration requise : 15 Gio de disque, 2 Gio de RAM ; Internet facultatif), Localisation (fuseau horaire, Europe/Paris par défaut, recherche géographique si le réseau est disponible), Clavier, Partitions, Utilisateur, Résumé, Installation (diaporama AURION), Fin |
 |---|---|
-| `aurion-calamares-settings` | `/etc/calamares/settings.conf` (séquence des modules), configuration des modules (`partition`, `users`, `bootloader`, `unpackfs`, `packages`…), branding `/usr/share/calamares/branding/aurion/` (`branding.desc`, diaporama QML, logos) |
+| Partitionnement | « Effacer le disque » : partition système EFI de 1 Gio (UEFI) et racine ext4 (btrfs et xfs au choix) ; chiffrement LUKS2 facultatif (avec une partition `/boot` non chiffrée de 4 Gio) ; swap dans un fichier ; partitionnement manuel possible |
+| Utilisateur | administrateur via `sudo`, pas de mot de passe root, mot de passe de 8 caractères minimum vérifié par libpwquality |
+| Installation | copie du système live (`unpackfs`), identité de la machine, fstab, locale, clavier, utilisateur, SDDM ; suppression des paquets propres au live (`casper`, Calamares, ce paquet) **avant** la génération de l'initramfs ; GRUB ; journal de l'installation conservé dans `/var/log/installer/` |
 
-Le paquet suivra le modèle de Kubuntu 26.04 :
-`Depends: calamares-settings-ubuntu-common` (26.04.12, qui gère l'intégration
-avec `casper`) et `Provides/Conflicts: calamares-settings-ubuntu-flavor`. La
-configuration de `calamares-settings-kubuntu` sert de référence plutôt que
-d'être réécrite de zéro (licence GPL-3+ à respecter).
+L'installation fonctionne **sans réseau** : rien n'est téléchargé.
 
-Tests prévus : installation automatisée en VM QEMU (BIOS et UEFI, disque
-entier, LUKS), vérification du premier démarrage.
+### Chargeur d'amorçage hors ligne
+
+Le système live contient `grub-pc` (BIOS) avec les binaires UEFI, GRUB signé
+par Canonical et shim signé par Microsoft. Selon le micrologiciel
+(`bootloader_packages_context.conf`) :
+
+- **UEFI** : `grub-pc` est remplacé par `grub-efi-amd64`, conservé sur l'ISO
+  dans `/pool/main/g/grub2/` (les deux paquets sont en conflit ;
+  `build-iso.sh` y dépose la version exacte de `grub-efi-amd64-bin`
+  installé). `grub-install` d'Ubuntu installe shim et GRUB signés :
+  **Secure Boot** reste actif sur le système installé. Le dossier EFI
+  s'appelle `ubuntu` (chemin attendu par le GRUB signé) ; l'entrée du menu
+  s'appelle « AURION OS » (`GRUB_DISTRIBUTOR`) ;
+- **BIOS** : les paquets EFI signés sont retirés.
+
+### Contenu du paquet
+
+| Fichier | Rôle |
+|---|---|
+| `calamares/settings.conf` | séquence des modules (adaptée de `calamares-settings-kubuntu` 26.04, GPL-3+) |
+| `calamares/modules/*.conf` | réglages des modules, validés contre les schémas de Calamares par les tests |
+| `branding/branding.desc.in`, `branding/show.qml.in` | identité AURION (nom, version, couleurs de la palette, logo) et diaporama QML ; complétés par `make-branding.py` depuis `aurion.conf` et la palette |
+| `branding/lang/calamares-aurion_fr.ts` | traduction française du diaporama (compilée par `lrelease`) |
+| `files/aurion-installer` | lanceur : relance Calamares avec `sudo` en conservant la session graphique (Wayland, thème KDE) |
+| `files/aurion-installer-logs` | copie du journal de l'installation dans le système installé |
+| `files/casper/38aurion_installer` | script casper : icône de l'installateur sur le bureau live |
+
+Écart avec le plan initial : le paquet ne dépend pas de
+`calamares-settings-ubuntu-common`. Celui-ci possède des fichiers de
+`/etc/calamares/modules` qu'AURION doit modifier et suppose un dépôt de
+paquets complet sur l'ISO (installation du chargeur EFI par `apt` depuis le
+CD) ; AURION fournit une configuration autonome et un seul paquet en `/pool`.
+
+### Tester l'installation
+
+`scripts/test-install.py` installe réellement AURION OS dans QEMU :
+
+```bash
+python3 scripts/test-install.py --iso out/aurion-0.1.0-amd64.iso --mode uefi
+```
+
+Le test pilote l'installateur comme un utilisateur (souris par tablette USB,
+clavier) : icône du bureau live, pages par défaut, « Effacer le disque »,
+compte utilisateur, installation ; puis il éteint la VM, démarre le disque
+installé seul et vérifie : identité AURION, nom d'hôte, groupe `sudo`, aucun
+paquet live restant, paquets du chargeur selon le micrologiciel, Secure Boot
+actif (`--mode secureboot`), menu « AURION OS », initramfs sans casper,
+`graphical.target`, SDDM, aucune unité en échec ni plantage, journal
+d'installation présent, écran de démarrage AURION ; enfin il ouvre la session
+sur l'écran de connexion AURION et vérifie la session Plasma Wayland.
+Captures dans `out/install-test/<mode>/`. `make test-install` enchaîne UEFI,
+Secure Boot et BIOS.
+
+Préparation propre au test (hors produit) : console série du live, répétition
+des touches désactivée dans la session live (l'émulation retarde les
+relâchements de touches), getty sur `ttyS0` du système installé.

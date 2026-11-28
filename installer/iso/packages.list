@@ -26,6 +26,13 @@ shim-signed
 efibootmgr
 cryptsetup
 cryptsetup-initramfs
+# Filesystem tools: the EFI system partition (FAT32) and every filesystem
+# offered by the installer (ext4, btrfs, xfs), also needed by installed
+# systems to check and repair them.
+dosfstools
+e2fsprogs
+btrfs-progs
+xfsprogs
 
 # AURION OS desktop (Plasma 6 selection from kubuntu-desktop, AURION identity)
 aurion-desktop

@@ -19,9 +19,9 @@ concurrency:
 
 jobs:
   iso:
-    name: Build and boot-test the live ISO
+    name: Build, boot-test and install the live ISO
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 300
     steps:
       - name: Free disk space on the runner
         run: |
@@ -57,7 +57,7 @@ jobs:
       - name: Install QEMU and OVMF
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 ovmf
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils ovmf
 
       - name: Boot test (UEFI)
         run: python3 scripts/test-iso.py --iso out/aurion-*.iso --mode uefi --out out/iso-test
@@ -68,12 +68,24 @@ jobs:
       - name: Boot test (BIOS)
         run: python3 scripts/test-iso.py --iso out/aurion-*.iso --mode bios --out out/iso-test
 
+      # Real installations with the installer, then first boot of the disk.
+      - name: Installation test (UEFI)
+        run: python3 scripts/test-install.py --iso out/aurion-*.iso --mode uefi --out out/install-test
+
+      - name: Installation test (Secure Boot)
+        run: python3 scripts/test-install.py --iso out/aurion-*.iso --mode secureboot --out out/install-test
+
+      - name: Installation test (BIOS)
+        run: python3 scripts/test-install.py --iso out/aurion-*.iso --mode bios --out out/install-test
+
       - name: Upload test screenshots and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: iso-test
-          path: out/iso-test/
+          path: |
+            out/iso-test/
+            out/install-test/
           if-no-files-found: warn
 
       - name: Upload ISO

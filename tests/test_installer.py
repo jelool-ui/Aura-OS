@@ -197,7 +197,9 @@ class TestLiveIntegration(unittest.TestCase):
         self.assertIn("scripts/casper-bottom/38aurion_installer", rules)
         self.assertIn("update-initramfs", (PKG / "debian" / "aurion-calamares-settings.triggers").read_text())
         control = (PKG / "debian" / "control").read_text()
-        for dep in ("calamares", "rsync", "squashfs-tools"):
+        # cracklib-runtime: libpwquality's dictionary check (without it every
+        # password was refused with "error loading dictionary").
+        for dep in ("calamares", "rsync", "squashfs-tools", "cracklib-runtime"):
             self.assertRegex(control, rf"\n\s+{dep}\b|Depends: {dep}\b")
 
     def test_launcher(self) -> None:
@@ -213,10 +215,57 @@ class TestLiveIntegration(unittest.TestCase):
         names = [line.split("#", 1)[0].strip()
                  for line in (ROOT / "installer" / "iso" / "packages.list").read_text().splitlines()]
         for name in ("aurion-calamares-settings", "grub-pc", "grub-efi-amd64-bin", "grub-efi-amd64-signed",
-                     "shim-signed", "efibootmgr", "cryptsetup", "cryptsetup-initramfs"):
+                     "shim-signed", "efibootmgr", "cryptsetup", "cryptsetup-initramfs",
+                     # mkfs for the EFI partition and each filesystem offered
+                     # (without dosfstools the installation failed in QEMU)
+                     "dosfstools", "e2fsprogs", "btrfs-progs", "xfsprogs"):
             self.assertIn(name, names)
         # grub-efi-amd64 conflicts with grub-pc: it is on the ISO pool instead.
         self.assertNotIn("grub-efi-amd64", names)
+
+
+class TestInstallTestTool(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        spec = importlib.util.spec_from_file_location("test_install_tool", ROOT / "scripts" / "test-install.py")
+        cls.tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.tool)
+
+    def test_typing_keys(self) -> None:
+        self.assertEqual(self.tool.typing_keys("Ab-1!"), ["shift-a", "b", "minus", "1", "shift-1"])
+        with self.assertRaises(ValueError):
+            self.tool.typing_keys("é")
+
+    def test_points_inside_the_installer_window(self) -> None:
+        for name in ("NEXT", "ERASE_DISK", "FULL_NAME", "LOGIN", "HOSTNAME", "PASSWORD",
+                     "PASSWORD_AGAIN", "INSTALL_NOW"):
+            x, y = getattr(self.tool, name)
+            # 1100x750 window centred on 1280x800 (branding.desc windowSize).
+            self.assertTrue(90 <= x <= 1190 and 25 <= y <= 775, name)
+        desc = (PKG / "branding" / "branding.desc.in").read_text()
+        self.assertIn("windowSize: 1100px,720px", desc)
+
+    def test_password_meets_installer_rules(self) -> None:
+        password = self.tool.USER_PASSWORD
+        self.assertGreaterEqual(len(password), 8)
+        self.assertNotIn(self.tool.USER_LOGIN, password.lower())
+        self.assertIsNone(re.search(r"(.)\1\1\1", password), "maxrepeat=3")
+
+    def test_guest_checks_are_valid_shell(self) -> None:
+        bash = shutil.which("bash")
+        if bash is None:
+            self.skipTest("bash not available")
+        import subprocess
+        for script in (self.tool.INSTALLED_CHECK, self.tool.SESSION_CHECK):
+            result = subprocess.run([bash, "-n", "-c", script], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        output = "AURION-CHECK os=aurion live= bootpkgs=grub-pc END\n"
+        self.assertEqual(self.tool.iso_test.parse_check(output)["os"], "aurion")
+
+    def test_documents_test_setup(self) -> None:
+        doc = self.tool.__doc__
+        for setup in ("console=ttyS0", "key repeat", "getty"):
+            self.assertIn(setup, doc)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,518 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Install AURION OS from the ISO onto a virtual disk in QEMU, then boot it.
+
+The real installer is driven like a user would, with the mouse (USB tablet,
+absolute coordinates) and the keyboard (QMP), on the live desktop:
+  1. boot the live image (as scripts/test-iso.py does) with an empty disk;
+  2. double-click "Install AURION OS" on the live desktop;
+  3. Calamares: Welcome, Location, Keyboard (defaults), Partitions ("Erase
+     disk", automatic layout), Users (name, login, host name, password),
+     Summary, "Install now"; wait for the result in the installer log;
+  4. power off, then boot the installed system from the disk alone (UEFI:
+     with the firmware's boot entries written by the installation);
+  5. in the installed system: identity, user and groups, no live-only
+     package left (casper, installer), bootloader packages for the firmware
+     type, Secure Boot still enforced (--mode secureboot), boot menu named
+     AURION OS, no casper in the initramfs, graphical.target and SDDM, no
+     failed unit or crash, installer log kept; then log in on the AURION
+     login screen and check the Plasma Wayland session.
+
+Test setup that is not part of the product, kept to a minimum:
+  - "console=ttyS0" is appended to the live kernel command line (GRUB editor)
+    to log in on the serial console, as in test-iso.py;
+  - key repeat is turned off in the live session before typing: under
+    emulation, delayed key releases otherwise repeat letters;
+  - after the installation, a getty is enabled on ttyS0 of the installed
+    system (one symlink), so that it can be inspected over the serial port.
+
+The screen coordinates are those of the 1280x800 virtio-vga screen with the
+Calamares window size of branding.desc (1100x750, centred).
+
+Exit codes: 0 = installation and checks passed, 1 = a step or check failed,
+2 = usage or environment error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+_spec = importlib.util.spec_from_file_location("test_iso", Path(__file__).with_name("test-iso.py"))
+iso_test = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(iso_test)
+
+SCREEN = (1280, 800)
+# Calamares (1100x750 window centred on 1280x800).
+NEXT = (1040, 730)
+ERASE_DISK = (296, 103)
+FULL_NAME, LOGIN, HOSTNAME = (385, 81), (385, 145), (385, 209)
+PASSWORD, PASSWORD_AGAIN = (385, 273), (590, 273)
+INSTALL_NOW = (747, 427)
+# Live desktop: first icon (top left).
+DESKTOP_LAUNCHER = (57, 40)
+# Installer sidebar: the current page is drawn with the AURION accent colour
+# (SidebarBackgroundCurrent in branding.desc); this is how the test knows
+# which page is shown before it acts on it.
+PAGES = ["welcome", "location", "keyboard", "partitions", "users", "summary", "install", "finish"]
+SIDEBAR_X = 100
+SIDEBAR_Y = [131, 170, 209, 248, 287, 326, 365, 404]
+_PALETTE = json.loads((Path(__file__).resolve().parent.parent / "branding" / "palette"
+                       / "aurion-colors.json").read_text(encoding="utf-8"))
+ACCENT = _PALETTE["base"][_PALETTE["themes"]["dark"]["accent"]]
+
+USER_FULL = "Test User"
+USER_LOGIN = "tester"
+USER_HOST = "aurion-test"
+# Throw-away password of the test VM, accepted by the installer's rules.
+USER_PASSWORD = "Kx7-Lumen-92"
+
+SESSION_LOG = "/root/.cache/calamares/session.log"
+KEYS = {"!": "shift-1", "@": "shift-2", ":": "shift-semicolon"}
+SHELL_PROMPT = re.compile(r"\S+@\S+:.*\$\s*$", re.M)
+DONE = re.compile(r"^DONE-(\d+)\s*$", re.M)
+
+INSTALLED_CHECK = (
+    "echo AURION-CHECK"
+    " os=$(. /etc/os-release; echo $ID)"
+    " host=$(hostname)"
+    " groups=$(id -nG | tr ' ' ,)"
+    " liveuser=$(getent passwd aurion >/dev/null && echo yes || echo no)"
+    " live=$(dpkg-query -W -f='${Package}:${db:Status-Abbrev}\\n' casper calamares aurion-calamares-settings"
+    " 2>/dev/null | awk -F: '$2 ~ /^ii/ {print $1}' | paste -sd, -)"
+    " bootpkgs=$(dpkg-query -W -f='${Package}:${db:Status-Abbrev}\\n' grub-pc grub-efi-amd64 shim-signed"
+    " grub-efi-amd64-signed 2>/dev/null | awk -F: '$2 ~ /^ii/ {print $1}' | paste -sd, -)"
+    " efi=$(test -d /sys/firmware/efi && echo 1 || echo 0)"
+    " sb=$(od -An -tu1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null"
+    " | awk '{print $NF}')"
+    " distributor=$(sed -n \"s/^GRUB_DISTRIBUTOR=['\\\"]*\\([^'\\\"]*\\).*/\\1/p\" /etc/default/grub | tr ' ' _)"
+    " menu=$(echo \"$PW\" | sudo -S grep -c \"menuentry 'AURION OS\" /boot/grub/grub.cfg 2>/dev/null)"
+    " initrdfiles=$(echo \"$PW\" | sudo -S lsinitramfs /boot/initrd.img 2>/dev/null | wc -l)"
+    " casperinitrd=$(echo \"$PW\" | sudo -S lsinitramfs /boot/initrd.img 2>/dev/null | grep -c casper)"
+    " rootfs=$(findmnt -no FSTYPE /)"
+    " graphical=$(systemctl is-active graphical.target)"
+    " dm=$(systemctl is-active display-manager)"
+    " failed=$(systemctl --failed --no-legend --plain | awk '{print $1}' | paste -sd, -)"
+    " crashes=$(echo \"$PW\" | sudo -S coredumpctl list --no-legend --no-pager -q 2>/dev/null"
+    " | awk '{n=split($10,p,\"/\"); print p[n]}' | paste -sd, -)"
+    " installlog=$(echo \"$PW\" | sudo -S test -s /var/log/installer/calamares.log && echo yes || echo no)"
+    " splash=$(basename \"$(readlink -f /usr/share/plymouth/themes/default.plymouth)\")"
+    " END"
+)
+SESSION_CHECK = (
+    "echo AURION-CHECK"
+    f" kwin=$(pgrep -u {USER_LOGIN} -c -x kwin_wayland)"
+    f" shell=$(pgrep -u {USER_LOGIN} -c -x plasmashell)"
+    " types=$(for s in $(loginctl list-sessions --no-legend | awk '{print $1}');"
+    " do loginctl show-session $s -p Name -p Type --value | paste -sd: ; done | paste -sd, -)"
+    " END"
+)
+
+
+class Desktop:
+    """Mouse and keyboard of the VM through QMP (USB tablet: absolute)."""
+
+    def __init__(self, qmp: iso_test.Qmp, shots: Path) -> None:
+        self.qmp = qmp
+        self.shots = shots
+        self.count = 0
+
+    def click(self, point: tuple[int, int], double: bool = False) -> None:
+        x, y = point
+        position = [{"type": "abs", "data": {"axis": "x", "value": x * 32767 // (SCREEN[0] - 1)}},
+                    {"type": "abs", "data": {"axis": "y", "value": y * 32767 // (SCREEN[1] - 1)}}]
+        self.qmp.command("input-send-event", events=position)
+        time.sleep(0.3)
+        for _ in range(2 if double else 1):
+            for down in (True, False):
+                self.qmp.command("input-send-event",
+                                 events=[{"type": "btn", "data": {"down": down, "button": "left"}}])
+                time.sleep(0.08)
+
+    def screen(self) -> tuple[int, bytes]:
+        """Raw screen: (width, RGB bytes) from a QMP screendump."""
+        with tempfile.NamedTemporaryFile(suffix=".ppm", delete=False) as tmp:
+            ppm = Path(tmp.name)
+        try:
+            self.qmp.command("screendump", filename=str(ppm))
+            data = ppm.read_bytes()
+        finally:
+            ppm.unlink(missing_ok=True)
+        return parse_ppm(data)
+
+    def page(self) -> str | None:
+        """Installer page highlighted in the sidebar, or None."""
+        width, pixels = self.screen()
+        for name, y in zip(PAGES, SIDEBAR_Y):
+            offset = (y * width + SIDEBAR_X) * 3
+            if is_color(pixels[offset:offset + 3], ACCENT):
+                return name
+        return None
+
+    def wait_page(self, name: str, timeout: float) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if self.page() == name:
+                return True
+            time.sleep(3)
+        return False
+
+    def advance(self, point: tuple[int, int], target: str, timeout: float, attempts: int = 4) -> bool:
+        """Click (Next, Install...) until the sidebar shows the target page.
+
+        Under emulation a button can still be disabled when clicked (the
+        page is still computing): the click is repeated."""
+        for _ in range(attempts):
+            self.click(point)
+            if self.wait_page(target, timeout / attempts):
+                return True
+        return False
+
+    def type(self, text: str) -> None:
+        for name in typing_keys(text):
+            self.qmp.key(name)
+            time.sleep(0.05)
+
+    def shot(self, name: str) -> None:
+        self.count += 1
+        self.qmp.screenshot(self.shots / f"{self.count:02d}-{name}.png")
+
+
+def parse_ppm(data: bytes) -> tuple[int, bytes]:
+    """(width, RGB bytes) of a binary PPM (P6, maxval 255)."""
+    match = re.match(rb"P6\s+(?:#.*\s+)*(\d+)\s+(\d+)\s+(\d+)\s", data)
+    if match is None or match.group(3) != b"255":
+        raise ValueError("not a P6 PPM image with maxval 255")
+    return int(match.group(1)), data[match.end():]
+
+
+def is_color(rgb: bytes, hex_color: str, tolerance: int = 24) -> bool:
+    want = bytes.fromhex(hex_color.lstrip("#"))
+    return len(rgb) == 3 and all(abs(a - b) <= tolerance for a, b in zip(rgb, want))
+
+
+def typing_keys(text: str) -> list[str]:
+    """QMP key names for text typed in the installer (extends test-iso's)."""
+    names = []
+    for char in text:
+        names.append(KEYS[char] if char in KEYS else iso_test.sendkey_names(char)[0])
+    return names
+
+
+class Shell:
+    """Commands on the serial console, one at a time."""
+
+    def __init__(self, serial: iso_test.SerialConsole) -> None:
+        self.serial = serial
+        self.n = 0
+
+    def run(self, command: str, timeout: float = 120) -> str | None:
+        self.n += 1
+        mark = self.serial.mark()
+        self.serial.send(f"{command}; echo DONE-{self.n}")
+        if not self.serial.wait_for(re.compile(rf"^DONE-{self.n}\s*$", re.M), timeout, mark):
+            return None
+        return iso_test.strip_ansi(self.serial.text()[mark:])
+
+    def login(self, user: str, password: str | None, timeout: float = 120) -> bool:
+        mark = self.serial.mark()
+        self.serial.send("")
+        if not self.serial.wait_for(iso_test.LOGIN_PROMPT, 60, mark):
+            return False
+        self.serial.send(user)
+        if self.serial.wait_for(re.compile(r"Password:\s*$", re.M), 15, mark):
+            self.serial.send(password or "")
+        return self.serial.wait_for(SHELL_PROMPT, timeout, mark)
+
+
+def start_vm(command: list[str], out: Path, name: str):
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"qemu-{name}.txt").write_text(" ".join(command) + "\n")
+    return subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=open(out / f"qemu-{name}.log", "wb"))
+
+
+def stop_vm(vm: subprocess.Popen, qmp: iso_test.Qmp | None) -> None:
+    """Quit QEMU through the open QMP connection (QMP takes one client), or kill it."""
+    if vm.poll() is None and qmp is not None:
+        try:
+            qmp.command("quit")
+        except (ConnectionError, RuntimeError, OSError):
+            pass
+    try:
+        vm.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        vm.kill()
+        vm.wait()
+
+
+def step_failed(desktop: Desktop, results: dict[str, bool], check: str) -> bool:
+    results[check] = False
+    desktop.shot("failed-step")
+    return False
+
+
+def wait_log(shell: Shell, pattern: str, timeout: float, interval: float = 20) -> str | None:
+    """Wait until the installer log has a line matching pattern; return it."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        output = shell.run(f"sudo grep -E '{pattern}' {SESSION_LOG} | tail -n 1 | sed 's/^/LOG-'MATCH': /'", 60) or ""
+        match = re.search(r"^LOG-MATCH: (.+)$", output, re.M)
+        if match:
+            return match.group(1)
+        time.sleep(interval)
+    return None
+
+
+def install(args: argparse.Namespace, work: Path, out: Path, disk: Path, results: dict[str, bool]) -> bool:
+    qmp_path, serial_path = work / "qmp.sock", work / "serial.sock"
+    command = iso_test.qemu_command(args, work, qmp_path, serial_path)
+    command += ["-drive", f"file={disk},if=virtio,format=qcow2", "-device", "qemu-xhci", "-device", "usb-tablet"]
+    vm = start_vm(command, out, "live")
+    qmp = None
+    try:
+        qmp = iso_test.Qmp(qmp_path)
+        serial = iso_test.SerialConsole(serial_path, out / "serial-live.log")
+        desktop, shell = Desktop(qmp, out), Shell(serial)
+        start = time.monotonic()
+        while time.monotonic() - start < args.grub_wait:
+            qmp.key("up")
+            time.sleep(1.5)
+        qmp.key("e")
+        time.sleep(1)
+        for _ in range(iso_test.LINUX_LINE_OFFSET):
+            qmp.key("down")
+        qmp.key("end")
+        for name in iso_test.sendkey_names(iso_test.KERNEL_ARGS):
+            qmp.key(name)
+        qmp.key("ctrl-x")
+        print(f"[{args.mode}] live system booting", flush=True)
+        if not serial.wait_for(iso_test.LOGIN_PROMPT, args.timeout):
+            results["live system reached the login prompt"] = False
+            return False
+        if not shell.login(iso_test.LIVE_USER, None):
+            results["logged in to the live system (serial)"] = False
+            return False
+        # The live Plasma session: wait for the shell, then for the desktop.
+        deadline = time.monotonic() + args.timeout
+        while time.monotonic() < deadline:
+            output = shell.run(f"pgrep -u {iso_test.LIVE_USER} -x plasmashell >/dev/null && echo SHELL-UP") or ""
+            if re.search(r"^SHELL-UP", output, re.M):
+                break
+            time.sleep(15)
+        time.sleep(args.settle)
+        launcher = shell.run("test -x ~/Desktop/aurion-installer.desktop && echo LAUNCHER-OK") or ""
+        results["installer launcher on the live desktop"] = bool(re.search(r"^LAUNCHER-OK", launcher, re.M))
+        # Test setup: no key repeat (see the module docstring).
+        shell.run("kwriteconfig6 --file kcminputrc --group Keyboard --key KeyRepeat nothing")
+        time.sleep(5)
+        desktop.shot("live-desktop")
+
+        desktop.click(DESKTOP_LAUNCHER, double=True)
+        print(f"[{args.mode}] installer started from the desktop launcher", flush=True)
+        opened = desktop.wait_page("welcome", args.timeout)
+        results["installer window opened (Welcome page)"] = opened
+        if not opened:
+            desktop.shot("no-installer")
+            return False
+        # The Welcome page checks the requirements first (Next is disabled
+        # meanwhile); advance() repeats the click until the page changes.
+        for target in ("location", "keyboard", "partitions"):
+            if not desktop.advance(NEXT, target, args.page_timeout):
+                return step_failed(desktop, results, f"installer reached the {target} page")
+            time.sleep(args.step_wait)
+            desktop.shot(target)
+        for _ in range(3):
+            desktop.click(ERASE_DISK)
+            time.sleep(args.step_wait)
+            desktop.shot("erase-disk")
+            if desktop.advance(NEXT, "users", args.page_timeout / 3, attempts=2):
+                break
+        else:
+            return step_failed(desktop, results, "installer reached the users page (Erase disk chosen)")
+        time.sleep(args.step_wait)
+        for point, text, replace in ((FULL_NAME, USER_FULL, False), (LOGIN, USER_LOGIN, True),
+                                     (HOSTNAME, USER_HOST, True), (PASSWORD, USER_PASSWORD, False),
+                                     (PASSWORD_AGAIN, USER_PASSWORD, False)):
+            desktop.click(point)
+            time.sleep(1)
+            if replace:
+                qmp.key("ctrl-a")
+            desktop.type(text)
+            time.sleep(1)
+        time.sleep(args.step_wait / 2)
+        desktop.shot("users")
+        if not desktop.advance(NEXT, "summary", args.page_timeout):
+            return step_failed(desktop, results, "installer reached the summary page (user accepted)")
+        time.sleep(args.step_wait)
+        desktop.shot("summary")
+        # "Install" sits where "Next" was; it asks for confirmation.
+        for _ in range(3):
+            desktop.click(NEXT)
+            time.sleep(args.step_wait * 2)
+            desktop.shot("confirm")
+            if desktop.advance(INSTALL_NOW, "install", args.page_timeout / 3, attempts=2):
+                break
+        else:
+            return step_failed(desktop, results, "installation started (Install page)")
+        print(f"[{args.mode}] installing", flush=True)
+        time.sleep(args.step_wait * 2)
+        desktop.shot("installing")
+        verdict = wait_log(shell, "completion: |Installation failed", args.install_timeout, 30)
+        desktop.shot("finished")
+        succeeded = verdict is not None and "succeeded" in verdict
+        results["installation finished successfully (installer log)"] = succeeded
+        if not succeeded:
+            detail = shell.run(f"sudo grep -A12 'Installation failed' {SESSION_LOG} | head -n 30") or ""
+            print(f"[{args.mode}] installer: {verdict}\n{detail}", file=sys.stderr, flush=True)
+            return False
+        # Test setup: a getty on ttyS0 of the installed system.
+        # The root filesystem is the only ext4 one (GPT labels do not exist on
+        # an MBR disk, which a BIOS installation may use).
+        root = shell.run("lsblk -nrpo NAME,FSTYPE /dev/vda | awk '$2 == \"ext4\" {print $1}'") or ""
+        device = next((line.strip() for line in root.splitlines() if line.startswith("/dev/")), "")
+        enabled = shell.run(
+            f"sudo mount {device} /mnt && sudo ln -sf /usr/lib/systemd/system/serial-getty@.service"
+            " /mnt/etc/systemd/system/getty.target.wants/serial-getty@ttyS0.service"
+            " && sudo umount /mnt && echo GETTY-OK") if device else ""
+        results["serial console enabled on the installed system (test setup)"] = bool(
+            enabled and re.search(r"^GETTY-OK", enabled, re.M))
+        shell.run("sudo systemctl poweroff", 30)
+        vm.wait(timeout=600)
+        return results["serial console enabled on the installed system (test setup)"]
+    finally:
+        stop_vm(vm, qmp)
+
+
+def first_boot(args: argparse.Namespace, work: Path, out: Path, disk: Path, results: dict[str, bool]) -> None:
+    qmp_path, serial_path = work / "qmp2.sock", work / "serial2.sock"
+    command = iso_test.qemu_command(args, work, qmp_path, serial_path)
+    # The installed system alone: no CD-ROM; UEFI keeps the variables file of
+    # the installation (boot entry written by grub-install).
+    drop = command.index("-drive")
+    del command[drop:drop + 4]
+    if args.mode in iso_test.FIRMWARE:
+        fresh = [i for i, arg in enumerate(command) if "OVMF_VARS" in arg]
+        for index in fresh:
+            command[index] = re.sub(r"file=\S+", f"file={work / 'installed-vars.fd'}", command[index])
+    command += ["-drive", f"file={disk},if=virtio,format=qcow2", "-device", "qemu-xhci", "-device", "usb-tablet"]
+    vm = start_vm(command, out, "installed")
+    qmp = None
+    try:
+        qmp = iso_test.Qmp(qmp_path)
+        serial = iso_test.SerialConsole(serial_path, out / "serial-installed.log")
+        desktop, shell = Desktop(qmp, out), Shell(serial)
+        print(f"[{args.mode}] installed system booting", flush=True)
+        reached = serial.wait_for(iso_test.LOGIN_PROMPT, args.timeout)
+        results["installed system booted to the login prompt"] = reached
+        if not reached:
+            desktop.shot("installed-no-login")
+            return
+        time.sleep(args.settle)
+        desktop.shot("login-screen")
+        if not shell.login(USER_LOGIN, USER_PASSWORD):
+            results[f"user {USER_LOGIN} can log in with the password chosen in the installer"] = False
+            return
+        results[f"user {USER_LOGIN} can log in with the password chosen in the installer"] = True
+        shell.run(f"PW='{USER_PASSWORD}'")
+        output = shell.run(INSTALLED_CHECK, 180) or ""
+        check = iso_test.parse_check(output) or {}
+        print(f"[{args.mode}] installed system: {check}", flush=True)
+        results["installed system is AURION OS (os-release ID=aurion)"] = check.get("os") == "aurion"
+        results[f"host name {USER_HOST}"] = check.get("host") == USER_HOST
+        results["user is an administrator (sudo group)"] = "sudo" in check.get("groups", "").split(",")
+        results["no live user on the installed system"] = check.get("liveuser") == "no"
+        results["live-only packages removed (casper, Calamares, installer settings)"] = check.get("live") == ""
+        boot = set(filter(None, check.get("bootpkgs", "").split(",")))
+        if args.mode == "bios":
+            results["BIOS: grub-pc kept, signed EFI packages removed"] = boot == {"grub-pc"}
+            results["booted in legacy BIOS mode"] = check.get("efi") == "0"
+        else:
+            results["UEFI: grub-efi-amd64 with signed GRUB and shim, no grub-pc"] = boot == {
+                "grub-efi-amd64", "shim-signed", "grub-efi-amd64-signed"}
+            results["booted in UEFI mode"] = check.get("efi") == "1"
+        if args.mode == "secureboot":
+            results["Secure Boot enforced on the installed system"] = check.get("sb") == "1"
+        results["boot menu named AURION OS (GRUB_DISTRIBUTOR, grub.cfg)"] = (
+            check.get("distributor") == "AURION_OS" and check.get("menu", "0") not in ("", "0"))
+        results["no casper in the installed initramfs"] = (
+            int(check.get("initrdfiles", "0") or 0) > 100 and check.get("casperinitrd") == "0")
+        results["root filesystem is ext4"] = check.get("rootfs") == "ext4"
+        results["graphical.target active"] = check.get("graphical") == "active"
+        results["display manager (SDDM) active"] = check.get("dm") == "active"
+        results["no failed systemd unit"] = not check.get("failed")
+        results["no crashed process (coredumpctl)"] = not check.get("crashes")
+        results["installer log kept in /var/log/installer"] = check.get("installlog") == "yes"
+        results["AURION boot splash is the default"] = check.get("splash") == "aurion.plymouth"
+        # Log in on the AURION login screen (the user is preselected).
+        desktop.click((SCREEN[0] // 2, SCREEN[1] // 2))
+        time.sleep(2)
+        desktop.type(USER_PASSWORD)
+        qmp.key("ret")
+        time.sleep(args.settle * 2)
+        session = iso_test.parse_check(shell.run(SESSION_CHECK, 120) or "") or {}
+        print(f"[{args.mode}] graphical session: {session}", flush=True)
+        results["KWin Wayland and Plasma shell running for the user"] = (
+            session.get("kwin", "0") not in ("", "0") and session.get("shell", "0") not in ("", "0"))
+        results["user's graphical session is wayland"] = any(
+            "wayland" in part.split(":") and USER_LOGIN in part.split(":")
+            for part in session.get("types", "").split(","))
+        desktop.shot("installed-desktop")
+    finally:
+        stop_vm(vm, qmp)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--iso", type=Path, required=True)
+    parser.add_argument("--mode", choices=["bios", "uefi", "secureboot"], default="uefi")
+    parser.add_argument("--out", type=Path, default=Path("out/install-test"))
+    parser.add_argument("--disk-size", default="25G")
+    parser.add_argument("--memory", type=int, default=4096)
+    parser.add_argument("--cpus", type=int, default=4)
+    parser.add_argument("--tcg-cpu", default=iso_test.TCG_CPU)
+    parser.add_argument("--grub-wait", type=int, default=90)
+    parser.add_argument("--timeout", type=int, default=1500, help="seconds for each boot")
+    parser.add_argument("--install-timeout", type=int, default=5400)
+    parser.add_argument("--settle", type=int, default=90, help="seconds for a desktop to settle")
+    parser.add_argument("--step-wait", type=int, default=10, help="seconds after each installer action")
+    parser.add_argument("--page-timeout", type=int, default=240, help="seconds for an installer page to appear")
+    args = parser.parse_args(argv)
+
+    if not args.iso.is_file():
+        print(f"ISO not found: {args.iso}", file=sys.stderr)
+        return 2
+    missing = [tool for tool in ("qemu-system-x86_64", "qemu-img") if shutil.which(tool) is None]
+    if missing:
+        print(f"missing: {', '.join(missing)} (dependency profile vm)", file=sys.stderr)
+        return 2
+    out = args.out / args.mode
+    out.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="aurion-install-test-"))
+    disk = work / "disk.qcow2"
+    results: dict[str, bool] = {}
+    try:
+        subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", str(disk), args.disk_size], check=True)
+        print(f"[{args.mode}] QEMU ({'KVM' if Path('/dev/kvm').exists() else 'TCG emulation'}), "
+              f"empty {args.disk_size} disk", flush=True)
+        if install(args, work, out, disk, results):
+            if args.mode in iso_test.FIRMWARE:
+                shutil.copyfile(work / "OVMF_VARS.fd", work / "installed-vars.fd")
+            first_boot(args, work, out, disk, results)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    for check, ok in results.items():
+        print(f"[{args.mode}] {'OK  ' if ok else 'FAIL'} {check}")
+    print(f"[{args.mode}] screenshots and serial logs: {out}")
+    return 0 if results and all(results.values()) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

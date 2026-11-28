@@ -15,6 +15,7 @@ Vcs-Git: https://github.com/jelool-ui/Aura-OS.git
 Package: aurion-calamares-settings
 Architecture: all
 Depends: calamares (>= 3.3),
+         cracklib-runtime,
          cryptsetup,
          qml6-module-qtquick,
          rsync,
