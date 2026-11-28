@@ -69,7 +69,8 @@ class TestSettings(unittest.TestCase):
         self.assertLess(order["mount"], order["unpackfs"])
         self.assertLess(order["unpackfs"], order["users"])
         self.assertLess(order["packages"], order["initramfs"])
-        self.assertLess(order["contextualprocess@bootloader_packages"], order["bootloader"])
+        # grub-pc -> grub-efi-amd64 must not undo grubcfg (found in QEMU).
+        self.assertLess(order["contextualprocess@bootloader_packages"], order["grubcfg"])
         self.assertLess(order["grubcfg"], order["bootloader"])
         self.assertEqual(self.exec[-1], "umount")
 
@@ -93,6 +94,8 @@ class TestSettings(unittest.TestCase):
         self.assertIn("/cdrom/pool/main/g/grub2/grub-efi-amd64_", efi)
         # apt 3.1 fails on a local .deb with --no-download (found in QEMU).
         self.assertNotIn("--no-download", efi)
+        # Purging grub-pc deletes /etc/default/grub (found in QEMU).
+        self.assertNotIn("--purge", efi)
         # BIOS keeps the signed GRUB and shim (protected packages in Ubuntu).
         self.assertEqual(context["firmwareType"]["bios"], "-/bin/true")
         self.assertIn("pool/main/g/grub2", (ROOT / "scripts" / "build-iso.sh").read_text())

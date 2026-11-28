@@ -105,7 +105,8 @@ par Canonical et shim signé par Microsoft. Selon le micrologiciel
 - **UEFI** : `grub-pc` est remplacé par `grub-efi-amd64`, conservé sur l'ISO
   dans `/pool/main/g/grub2/` (les deux paquets sont en conflit ;
   `build-iso.sh` y dépose la version exacte de `grub-efi-amd64-bin`
-  installé). `grub-install` d'Ubuntu installe shim et GRUB signés :
+  installé ; sans purge, qui supprimerait `/etc/default/grub`).
+  `grub-install` d'Ubuntu installe shim et GRUB signés :
   **Secure Boot** reste actif sur le système installé. Le dossier EFI
   s'appelle `ubuntu` (chemin attendu par le GRUB signé) ; l'entrée du menu
   s'appelle « AURION OS » (`GRUB_DISTRIBUTOR`) ;

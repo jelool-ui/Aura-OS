@@ -98,7 +98,10 @@ INSTALLED_CHECK = (
     " distributor=$(sed -n \"s/^GRUB_DISTRIBUTOR=['\\\"]*\\([^'\\\"]*\\).*/\\1/p\" /etc/default/grub | tr ' ' _)"
     " menu=$(echo \"$PW\" | sudo -S grep -c \"menuentry 'AURION OS\" /boot/grub/grub.cfg 2>/dev/null)"
     " initrdfiles=$(echo \"$PW\" | sudo -S lsinitramfs /boot/initrd.img 2>/dev/null | wc -l)"
-    " casperinitrd=$(echo \"$PW\" | sudo -S lsinitramfs /boot/initrd.img 2>/dev/null | grep -c casper)"
+    # casper's boot script; scripts/casper-bottom/ only holds AURION's inert
+    # live-session script (aurion-settings), run by casper alone.
+    " casperinitrd=$(echo \"$PW\" | sudo -S lsinitramfs /boot/initrd.img 2>/dev/null"
+    " | grep -cxE 'scripts/casper|.*/casper.conf')"
     " rootfs=$(findmnt -no FSTYPE /)"
     " graphical=$(systemctl is-active graphical.target)"
     " dm=$(systemctl is-active display-manager)"
@@ -469,7 +472,7 @@ def first_boot(args: argparse.Namespace, work: Path, out: Path, disk: Path, resu
             results["Secure Boot enforced on the installed system"] = check.get("sb") == "1"
         results["boot menu named AURION OS (GRUB_DISTRIBUTOR, grub.cfg)"] = (
             check.get("distributor") == "AURION_OS" and check.get("menu", "0") not in ("", "0"))
-        results["no casper in the installed initramfs"] = (
+        results["no casper boot script in the installed initramfs"] = (
             int(check.get("initrdfiles", "0") or 0) > 100 and check.get("casperinitrd") == "0")
         results["root filesystem is ext4"] = check.get("rootfs") == "ext4"
         results["graphical.target active"] = check.get("graphical") == "active"
