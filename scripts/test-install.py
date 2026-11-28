@@ -420,7 +420,8 @@ def install(args: argparse.Namespace, work: Path, out: Path, disk: Path, results
         stop_vm(vm, qmp)
 
 
-def first_boot(args: argparse.Namespace, work: Path, out: Path, disk: Path, results: dict[str, bool]) -> None:
+def first_boot(args: argparse.Namespace, work: Path, out: Path, disk: Path, results: dict[str, bool]) -> bool:
+    """Boot the installed disk and check it; True if QEMU crashed before the system booted."""
     qmp_path, serial_path = work / "qmp2.sock", work / "serial2.sock"
     command = iso_test.qemu_command(args, work, qmp_path, serial_path)
     # The installed system alone: no CD-ROM; UEFI keeps the variables file of
@@ -440,15 +441,22 @@ def first_boot(args: argparse.Namespace, work: Path, out: Path, disk: Path, resu
         desktop, shell = Desktop(qmp, out), Shell(serial)
         print(f"[{args.mode}] installed system booting", flush=True)
         reached = serial.wait_for(iso_test.LOGIN_PROMPT, args.timeout)
+        if not reached and vm.poll() is not None and vm.returncode < 0:
+            # QEMU itself was killed by a signal (TCG emulator crash, seen
+            # once at the shim -> GRUB hand-over): not a result of the system
+            # under test; the caller boots the disk again.
+            print(f"[{args.mode}] QEMU crashed (signal {-vm.returncode}), see {out / 'qemu-installed.log'}",
+                  flush=True)
+            return True
         results["installed system booted to the login prompt"] = reached
         if not reached:
             desktop.shot("installed-no-login")
-            return
+            return False
         time.sleep(args.settle)
         desktop.shot("login-screen")
         if not shell.login(USER_LOGIN, USER_PASSWORD):
             results[f"user {USER_LOGIN} can log in with the password chosen in the installer"] = False
-            return
+            return False
         results[f"user {USER_LOGIN} can log in with the password chosen in the installer"] = True
         shell.run(f"PW='{USER_PASSWORD}'")
         output = shell.run(INSTALLED_CHECK, 180) or ""
@@ -495,8 +503,17 @@ def first_boot(args: argparse.Namespace, work: Path, out: Path, disk: Path, resu
             "wayland" in part.split(":") and USER_LOGIN in part.split(":")
             for part in session.get("types", "").split(","))
         desktop.shot("installed-desktop")
+        return False
     finally:
         stop_vm(vm, qmp)
+
+
+def boot_installed(args: argparse.Namespace, work: Path, out: Path, disk: Path, results: dict[str, bool]) -> None:
+    """First boot, done once more if the emulator itself crashed."""
+    if first_boot(args, work, out, disk, results):
+        print(f"[{args.mode}] booting the installed system again", flush=True)
+        if first_boot(args, work, out, disk, results):
+            results["QEMU kept running during the first boot"] = False
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -536,7 +553,7 @@ def main(argv: list[str] | None = None) -> int:
         if not disk.is_file():
             print(f"no installed disk in {work}", file=sys.stderr)
             return 2
-        first_boot(args, work, out, disk, results)
+        boot_installed(args, work, out, disk, results)
     else:
         work = Path(tempfile.mkdtemp(prefix="aurion-install-test-"))
         disk = work / "disk.qcow2"
@@ -547,7 +564,7 @@ def main(argv: list[str] | None = None) -> int:
             if install(args, work, out, disk, results):
                 if args.mode in iso_test.FIRMWARE:
                     shutil.copyfile(work / "OVMF_VARS.fd", work / "installed-vars.fd")
-                first_boot(args, work, out, disk, results)
+                boot_installed(args, work, out, disk, results)
         finally:
             if args.keep:
                 print(f"[{args.mode}] work directory kept: {work}")
