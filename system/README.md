@@ -10,7 +10,8 @@ Chaque sous-dossier est un paquet source Debian (`debian/`), construit par
 | `aurion-base-files` | Identité du système : `os-release`, `lsb-release`, `issue`, `issue.net` | ✅ 0.1.0 |
 | `aurion-settings` | Réglages par défaut de la session Plasma | ✅ 0.1.0 (session et défauts visuels ; look-and-feel en phase 5) |
 | `aurion-desktop` | Méta-paquet du bureau complet | ✅ 0.1.0 |
-| `aurion-archive-keyring` | Clé publique et source APT du dépôt AURION | 🟡 phase 8 (clé à créer par le mainteneur) |
+| `aurion-archive-keyring` | Clé publique du dépôt AURION (`aurion-archive-keyring`) et source APT (`aurion-apt-source`) | ✅ 0.1.0 (construit dès que la clé publique du mainteneur est versionnée) |
+| `aurion-mozilla-apt-source` | Dépôt APT de Mozilla pour Firefox en .deb (pas de snap) | ✅ 0.1.0 |
 
 ## aurion-base-files
 
@@ -90,6 +91,35 @@ de `kubuntu-desktop` **sans** les paquets listés dans `seeds/excluded.list`
 
 Vérifié : les dépendances se résolvent sur Ubuntu 26.04 (1 644 paquets) sans
 aucun paquet de marque Kubuntu.
+
+## aurion-archive-keyring
+
+Un paquet source, deux paquets binaires (la politique Debian n'autorise que
+les paquets `*-apt-source` à installer une source APT) :
+
+| Paquet | Fichier | Rôle |
+|---|---|---|
+| `aurion-archive-keyring` | `/usr/share/keyrings/aurion-archive-keyring.gpg` | Clé publique du dépôt, depuis `keys/aurion-archive-keyring.asc` (vérifiée au build : clé publique seule, capable de signer) |
+| `aurion-apt-source` | `/etc/apt/sources.list.d/aurion.sources` | Source deb822 : `AURION_REPO_URL`, suite `resolute`, composant `main`, `Signed-By` limité à la clé AURION |
+
+La clé est créée par le mainteneur (`scripts/make-signing-key.sh`, guide
+`docs/RELEASE.md`). Tant que `keys/aurion-archive-keyring.asc` n'existe pas,
+`build-packages.sh` saute ce paquet avec un avertissement et l'ISO n'a pas de
+source AURION ; une publication (`AURION_RELEASE=1`) échoue.
+
+## aurion-mozilla-apt-source
+
+Firefox n'existe sur Ubuntu 26.04 qu'en snap. Ce paquet active le dépôt APT
+officiel de Mozilla (décision D8 révisée en phase 8) :
+
+| Fichier | Rôle |
+|---|---|
+| `/usr/share/keyrings/packages.mozilla.org.asc` | Clé publique de Mozilla, telle que publiée ; le build refuse toute autre empreinte (`35BA A0B3 … DC63 15A3`) |
+| `/etc/apt/sources.list.d/mozilla.sources` | `https://packages.mozilla.org/apt`, suite `mozilla`, `Signed-By` |
+| `/etc/apt/preferences.d/mozilla.pref` | `firefox*` depuis Mozilla en priorité 1000 (le paquet `firefox` d'Ubuntu, qui installe le snap, a un numéro de version plus élevé), jamais depuis Ubuntu (-1) |
+
+Exception lintian justifiée (`package-installs-apt-preferences`) : le
+réglage APT est la raison d'être du paquet.
 
 ## Interfaces
 
