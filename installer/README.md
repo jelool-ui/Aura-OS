@@ -109,7 +109,9 @@ par Canonical et shim signé par Microsoft. Selon le micrologiciel
   **Secure Boot** reste actif sur le système installé. Le dossier EFI
   s'appelle `ubuntu` (chemin attendu par le GRUB signé) ; l'entrée du menu
   s'appelle « AURION OS » (`GRUB_DISTRIBUTOR`) ;
-- **BIOS** : les paquets EFI signés sont retirés.
+- **BIOS** : rien à changer ; GRUB et shim signés restent installés, comme
+  sur Kubuntu (Ubuntu les protège contre la suppression ; inutilisés en BIOS,
+  ils gardent le disque prêt pour un micrologiciel UEFI).
 
 ### Contenu du paquet
 

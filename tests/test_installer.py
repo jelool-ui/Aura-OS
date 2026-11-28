@@ -91,8 +91,10 @@ class TestSettings(unittest.TestCase):
         context = load_yaml(MODULES / "bootloader_packages_context.conf")
         efi = context["firmwareType"]["efi"][0]["command"]
         self.assertIn("/cdrom/pool/main/g/grub2/grub-efi-amd64_", efi)
-        self.assertIn("--no-download", efi)
-        self.assertIn("purge", context["firmwareType"]["bios"][0]["command"])
+        # apt 3.1 fails on a local .deb with --no-download (found in QEMU).
+        self.assertNotIn("--no-download", efi)
+        # BIOS keeps the signed GRUB and shim (protected packages in Ubuntu).
+        self.assertEqual(context["firmwareType"]["bios"], "-/bin/true")
         self.assertIn("pool/main/g/grub2", (ROOT / "scripts" / "build-iso.sh").read_text())
         mounts = [m["mountPoint"] for m in load_yaml(MODULES / "mount.conf")["extraMounts"]]
         self.assertIn("/cdrom", mounts)

@@ -7,6 +7,28 @@ projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté — phase 7 (installateur)
+- Paquet `aurion-calamares-settings` 0.1.0 : installateur Calamares 3.3
+  (Bienvenue, Localisation, Clavier, Partitions avec chiffrement LUKS2
+  facultatif, Utilisateur, Résumé), installation hors ligne en BIOS et UEFI
+  avec shim et GRUB signés (Secure Boot), suppression des paquets propres au
+  live, journal conservé dans `/var/log/installer` ; identité AURION
+  (couleurs, logo) et diaporama en anglais et en français ; icône
+  « Installer AURION OS » sur le bureau live et dans le menu.
+- ISO : outils de démarrage et de chiffrement pour les systèmes installés
+  (`grub-pc`, binaires UEFI, GRUB et shim signés, `efibootmgr`,
+  `cryptsetup`) et outils de systèmes de fichiers (`dosfstools`,
+  `btrfs-progs`, `xfsprogs`) ; `grub-efi-amd64` dans `/pool` pour les
+  installations UEFI hors ligne.
+- `scripts/test-install.py` (`make test-install`, workflow `ISO`) :
+  installation réelle dans QEMU en pilotant l'installateur, puis premier
+  démarrage du disque installé et vérifications.
+- `lint.sh` vérifie le diaporama de l'installateur avec `qmllint`.
+
+### Corrigé — phase 7
+- `test_iso` : le test « build-iso.sh exige root » lançait un vrai build
+  lorsqu'il était exécuté en root ; il est ignoré dans ce cas.
+
 ### Ajouté — phase 6 (image ISO)
 - `scripts/build-iso.sh` : image live hybride amd64 construite depuis
   l'archive Ubuntu 26.04 et les paquets `aurion-*` (dépôt local), avec casper

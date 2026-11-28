@@ -57,6 +57,8 @@ ERASE_DISK = (296, 103)
 FULL_NAME, LOGIN, HOSTNAME = (385, 81), (385, 145), (385, 209)
 PASSWORD, PASSWORD_AGAIN = (385, 273), (590, 273)
 INSTALL_NOW = (747, 427)
+# Status icon right of the password fields: green tick or red cross.
+PASSWORD_STATUS = (709, 266)
 # Live desktop: first icon (top left).
 DESKTOP_LAUNCHER = (57, 40)
 # Installer sidebar: the current page is drawn with the AURION accent colour
@@ -175,6 +177,11 @@ class Desktop:
             if self.wait_page(target, timeout / attempts):
                 return True
         return False
+
+    def color_at(self, point: tuple[int, int]) -> bytes:
+        width, pixels = self.screen()
+        offset = (point[1] * width + point[0]) * 3
+        return pixels[offset:offset + 3]
 
     def type(self, text: str) -> None:
         for name in typing_keys(text):
@@ -311,7 +318,7 @@ def install(args: argparse.Namespace, work: Path, out: Path, disk: Path, results
         launcher = shell.run("test -x ~/Desktop/aurion-installer.desktop && echo LAUNCHER-OK") or ""
         results["installer launcher on the live desktop"] = bool(re.search(r"^LAUNCHER-OK", launcher, re.M))
         # Test setup: no key repeat (see the module docstring).
-        shell.run("kwriteconfig6 --file kcminputrc --group Keyboard --key KeyRepeat nothing")
+        shell.run("kwriteconfig6 --notify --file kcminputrc --group Keyboard --key KeyRepeat nothing")
         time.sleep(5)
         desktop.shot("live-desktop")
 
@@ -338,15 +345,25 @@ def install(args: argparse.Namespace, work: Path, out: Path, disk: Path, results
         else:
             return step_failed(desktop, results, "installer reached the users page (Erase disk chosen)")
         time.sleep(args.step_wait)
-        for point, text, replace in ((FULL_NAME, USER_FULL, False), (LOGIN, USER_LOGIN, True),
-                                     (HOSTNAME, USER_HOST, True), (PASSWORD, USER_PASSWORD, False),
-                                     (PASSWORD_AGAIN, USER_PASSWORD, False)):
+        for point, text in ((FULL_NAME, USER_FULL), (LOGIN, USER_LOGIN), (HOSTNAME, USER_HOST)):
             desktop.click(point)
             time.sleep(1)
-            if replace:
-                qmp.key("ctrl-a")
+            qmp.key("ctrl-a")
             desktop.type(text)
             time.sleep(1)
+        # Both password fields, retyped while the installer reports that they
+        # differ (a key event lost or repeated by the emulated machine).
+        for _ in range(4):
+            for point in (PASSWORD, PASSWORD_AGAIN):
+                desktop.click(point)
+                time.sleep(1)
+                qmp.key("ctrl-a")
+                qmp.key("backspace")
+                desktop.type(USER_PASSWORD)
+                time.sleep(1)
+            time.sleep(3)
+            if is_color(desktop.color_at(PASSWORD_STATUS), "#27AE60", tolerance=40):
+                break
         time.sleep(args.step_wait / 2)
         desktop.shot("users")
         if not desktop.advance(NEXT, "summary", args.page_timeout):
@@ -432,7 +449,8 @@ def first_boot(args: argparse.Namespace, work: Path, out: Path, disk: Path, resu
         results["live-only packages removed (casper, Calamares, installer settings)"] = check.get("live") == ""
         boot = set(filter(None, check.get("bootpkgs", "").split(",")))
         if args.mode == "bios":
-            results["BIOS: grub-pc kept, signed EFI packages removed"] = boot == {"grub-pc"}
+            results["BIOS: grub-pc, signed GRUB and shim kept (no grub-efi-amd64)"] = boot == {
+                "grub-pc", "shim-signed", "grub-efi-amd64-signed"}
             results["booted in legacy BIOS mode"] = check.get("efi") == "0"
         else:
             results["UEFI: grub-efi-amd64 with signed GRUB and shim, no grub-pc"] = boot == {
