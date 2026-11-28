@@ -16,19 +16,20 @@ ordinateurs de bureau et portables.
 
 | | |
 |---|---|
-| **Statut** | Phase 7 — image live amorçable et installateur Calamares : installation hors ligne vérifiée en BIOS, UEFI et Secure Boot |
+| **Statut** | Phase 8 — publication : dépôt APT signé, Firefox de Mozilla, Centre d'accueil ; mise à jour APT d'un système installé vérifiée en BIOS, UEFI et Secure Boot |
 | **Version** | 0.1.0 (développement) — nom de code `lumen` |
 | **Base** | Ubuntu 26.04 LTS « resolute », amd64 |
 | **Bureau** | KDE Plasma 6.6 / Qt 6.10 / KF 6.24 (paquets Ubuntu 26.04), session Wayland |
 | **Licence** | GPL-3.0-or-later (code) — voir [LICENSE](LICENSE) |
 
 > ⚠️ Le projet est jeune : ce dépôt contient l'architecture, les outils de
-> vérification, l'intégration continue, l'identité visuelle et le bureau
-> AURION (panneau centré, thèmes clair et sombre, coins arrondis, écran de
-> connexion) en sept paquets `aurion-*`, et une image ISO live qui démarre
-> sur ce bureau (sans installateur ni navigateur pour l'instant). L'installateur
-> et la publication viendront dans les phases suivantes (voir
-> [docs/TECHNICAL_PLAN.md](docs/TECHNICAL_PLAN.md) §8).
+> vérification, l'intégration continue, l'identité visuelle, le bureau AURION
+> (panneau centré, thèmes clair et sombre, coins arrondis, écran de
+> connexion), une image ISO live avec l'installateur Calamares, Firefox (.deb
+> de Mozilla) et le Centre d'accueil, ainsi que la chaîne de publication
+> (dépôt APT signé, GitHub Release). La première publication 0.1.0 attend la
+> clé du mainteneur : voir [docs/RELEASE.md](docs/RELEASE.md) et
+> [docs/TECHNICAL_PLAN.md](docs/TECHNICAL_PLAN.md) §8.
 
 ## Organisation du dépôt
 
