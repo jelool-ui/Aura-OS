@@ -93,13 +93,15 @@ Welcome.Page {
                             Layout.alignment: Qt.AlignHCenter
                             level: 3
                             text: card.modelData.name
+                            color: card.highlighted ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                         }
 
                         QQC2.Label {
                             Layout.alignment: Qt.AlignHCenter
                             visible: card.selected
                             text: page.tr("In use", "Utilisé")
-                            color: Kirigami.Theme.positiveTextColor
+                            font.bold: true
+                            color: Kirigami.Theme.highlightedTextColor
                         }
                     }
                 }

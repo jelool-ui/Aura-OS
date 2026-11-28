@@ -145,11 +145,12 @@ SESSION_CHECK = (
     f" welcome=$(pgrep -u {USER_LOGIN} -c -x plasma-welcome)"
     " END"
 )
-# Run a program in the user's Plasma session (environment of plasmashell).
+# The whole environment of the user's Plasma shell (session bus, Wayland
+# display, platform theme, XDG directories), for an application started from
+# the serial console as if from the desktop.
 IN_SESSION = (
-    f"eval \"$(tr '\\0' '\\n' </proc/$(pgrep -u {USER_LOGIN} -x plasmashell | head -n 1)/environ"
-    " | grep -E '^(WAYLAND_DISPLAY|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS|DISPLAY|XDG_SESSION_TYPE)='"
-    " | sed 's/^/export /')\""
+    "while IFS= read -r -d '' kv; do export \"$kv\"; done"
+    f" </proc/$(pgrep -u {USER_LOGIN} -x plasmashell | head -n 1)/environ"
 )
 QML_ERROR = re.compile(r"(qml|QML).*(Error|error|is not a type|ReferenceError|TypeError|not installed)")
 
