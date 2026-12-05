@@ -92,7 +92,24 @@ if [[ ${#selected[@]} -gt 0 ]]; then
 fi
 
 mkdir -p "${BUILD_DIR}" "${OUT_DIR}"
-export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "${AURION_ROOT}" log -1 --format=%ct 2>/dev/null || date +%s)}"
+# Reproducible builds: each package gets as build date (SOURCE_DATE_EPOCH)
+# the date of the last commit that changed its sources (its directory and
+# SHARED_INPUTS), unless SOURCE_DATE_EPOCH is given, and all
+# its staged files get that date. The same sources then give the same .deb,
+# byte for byte, whatever the checkout date of the files or later commits
+# elsewhere in the repository.
+fixed_epoch="${SOURCE_DATE_EPOCH:-}"
+package_epoch() {
+    local src="$1" epoch
+    if [[ -n "${fixed_epoch}" ]]; then
+        echo "${fixed_epoch}"
+    elif epoch="$(git -C "${AURION_ROOT}" log -1 --format=%ct -- "${src#"${AURION_ROOT}/"}" "${SHARED_INPUTS[@]}" 2>/dev/null)" \
+        && [[ -n "${epoch}" ]]; then
+        echo "${epoch}"
+    else
+        date +%s
+    fi
+}
 status=0
 
 for entry in "${packages[@]}"; do
@@ -127,6 +144,9 @@ for entry in "${packages[@]}"; do
         mkdir -p "${stage}/shared/$(dirname "${input}")"
         cp -a "${AURION_ROOT}/${input}" "${stage}/shared/${input}"
     done
+    SOURCE_DATE_EPOCH="$(package_epoch "${src}")"
+    export SOURCE_DATE_EPOCH
+    find "${stage}" -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} +
     find "${BUILD_DIR}" -maxdepth 1 -type f -name "${name}_*" -delete
 
     log_file="${BUILD_DIR}/${name}.build.log"

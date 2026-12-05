@@ -189,6 +189,46 @@ class TestSigningAndPublishing(unittest.TestCase):
             self.assertEqual(check.returncode, 0, args)
         self.assertEqual((out / "aurion-archive-keyring.asc").read_text(),
                          (self.key / "aurion-archive-keyring.asc").read_text())
+        self.check_index(out / "index.html", suite)
+
+    def check_index(self, index: Path, suite: str) -> None:
+        """The home page: well-formed, self-contained, with the real fingerprint and setup."""
+        from html.parser import HTMLParser
+
+        conf = load_conf()
+        text = index.read_text()
+        shown = subprocess.run(["gpg", "--batch", "--with-colons", "--show-keys",
+                                str(self.key / "aurion-archive-keyring.asc")],
+                               capture_output=True, text=True, check=True).stdout
+        fpr = next(line.split(":")[9] for line in shown.splitlines() if line.startswith("fpr:"))
+        groups = [fpr[i:i + 4] for i in range(0, 40, 4)]
+        self.assertIn(" ".join(groups[:5]) + "  " + " ".join(groups[5:]), text)
+        self.assertIn(f"URIs: {conf['AURION_REPO_URL']}", text)
+        self.assertIn(f"Suites: {suite}", text)
+        self.assertIn('href="aurion-archive-keyring.asc"', text)
+        self.assertIn(f'href="dists/{suite}/InRelease"', text)
+        self.assertIn(f'href="{conf["AURION_HOME_URL"]}/releases"', text)
+        self.assertNotRegex(text, r'(src|href)="(https?:)?//(?!github\.com/)', "no external resources")
+
+        class Checker(HTMLParser):
+            VOID = {"meta", "br", "img", "link", "hr", "input"}
+
+            def __init__(self) -> None:
+                super().__init__()
+                self.stack: list[str] = []
+
+            def handle_starttag(self, tag: str, attrs: list) -> None:
+                if tag not in self.VOID:
+                    self.stack.append(tag)
+
+            def handle_endtag(self, tag: str) -> None:
+                assert self.stack and self.stack[-1] == tag, f"unbalanced </{tag}> in {self.stack}"
+                self.stack.pop()
+
+        checker = Checker()
+        checker.feed(text)
+        checker.close()
+        self.assertEqual(checker.stack, [], "unclosed tags")
 
     def test_publish_refuses_foreign_packages(self) -> None:
         debs = self.tmp / "debs-foreign"

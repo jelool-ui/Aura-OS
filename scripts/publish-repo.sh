@@ -7,6 +7,7 @@
 #   <out>/dists/<suite>/main/binary-amd64/Packages{,.gz,.xz}
 #   <out>/dists/<suite>/{Release,InRelease,Release.gpg}
 #   <out>/aurion-archive-keyring.asc   (public key, for manual setups)
+#   <out>/index.html                   (home page for browsers: key, setup)
 #
 # The signing key is read from a GnuPG home (--gnupghome) or imported from
 # an armored secret key file (--key-file, e.g. the AURION_SIGNING_KEY secret
@@ -75,6 +76,81 @@ for deb in "${debs[@]}"; do
         || die "$(basename "${deb}"): only ${AURION_PKG_PREFIX}-* packages belong in the AURION archive"
 done
 
+# Home page of the archive (index.html): what it is, the key fingerprint, how
+# to use it by hand and where the ISO is. APT never reads it; it is for people
+# who open the archive address in a browser. Static, no external resources.
+html() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g' <<<"$1"; }
+write_index() {
+    local file="$1" fpr="$2" count="$3" fpr_spaced name repo home suite
+    fpr_spaced="$(sed -E 's/(.{4})/\1 /g; s/ $//; s/^(.{24}) /\1  /' <<<"${fpr}")"
+    name="$(html "${AURION_NAME}")"; repo="$(html "${AURION_REPO_URL}")"
+    home="$(html "${AURION_HOME_URL}")"; suite="$(html "${AURION_BASE_CODENAME}")"
+    cat >"${file}" <<EOF
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${name} — dépôt APT</title>
+<style>
+:root { color-scheme: light dark; --bg: #f7f9fc; --fg: #0d1526; --muted: #4a5875; --card: #ffffff; --line: #d8e0ee; --accent: #2f6fe4; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0a1020; --fg: #e8eefb; --muted: #9fb0d0; --card: #111a2e; --line: #23314f; --accent: #6ea0ff; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1rem 3rem; }
+h1 { margin: 0; font-size: 2rem; letter-spacing: .02em; }
+.slogan { margin: .25rem 0 2rem; color: var(--muted); }
+h2 { margin: 2rem 0 .5rem; font-size: 1.15rem; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; }
+a { color: var(--accent); }
+code, pre { font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; font-size: .9rem; }
+pre { overflow-x: auto; padding: .75rem 1rem; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); }
+.fpr { font-weight: 600; word-spacing: .15em; overflow-wrap: anywhere; }
+footer { margin-top: 2.5rem; color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>${name}</h1>
+<p class="slogan">$(html "${AURION_SLOGAN}")</p>
+
+<section>
+<p>Cette adresse est le <strong>dépôt APT signé</strong> de ${name} (Ubuntu ${AURION_BASE_VERSION}, KDE Plasma) : ${count} paquets <code>${AURION_PKG_PREFIX}-*</code> pour la suite <code>${suite}</code>. Les systèmes ${name} installés en reçoivent leurs mises à jour automatiquement ; il n'y a rien à faire.</p>
+<p><strong>Pour installer ${name}</strong>, télécharge l'image ISO depuis les <a href="${home}/releases">versions publiées</a>.</p>
+</section>
+
+<h2>Clé de signature</h2>
+<section>
+<p>Le dépôt est signé par la clé <a href="aurion-archive-keyring.asc">aurion-archive-keyring.asc</a>, d'empreinte :</p>
+<p class="fpr"><code>${fpr_spaced}</code></p>
+<p>Vérifie cette empreinte avant de faire confiance à la clé : elle figure aussi dans le dépôt du projet.</p>
+</section>
+
+<h2>Utilisation manuelle</h2>
+<section>
+<p>Sur un système Ubuntu ${AURION_BASE_VERSION} qui n'est pas ${name} (inutile sur ${name}, déjà configuré) :</p>
+<pre>curl -fsSL ${repo}aurion-archive-keyring.asc | gpg --dearmor | sudo tee /usr/share/keyrings/aurion-archive-keyring.gpg &gt;/dev/null
+gpg --show-keys /usr/share/keyrings/aurion-archive-keyring.gpg</pre>
+<p>Si l'empreinte affichée est bien celle ci-dessus, ajoute la source :</p>
+<pre>sudo tee /etc/apt/sources.list.d/aurion.sources &gt;/dev/null &lt;&lt;'SOURCES'
+Types: deb
+URIs: ${repo}
+Suites: ${suite}
+Components: main
+Signed-By: /usr/share/keyrings/aurion-archive-keyring.gpg
+SOURCES
+sudo apt update</pre>
+</section>
+
+<footer>
+<a href="${home}">Projet ${name} sur GitHub</a> · <a href="dists/${suite}/InRelease">InRelease</a>
+</footer>
+</main>
+</body>
+</html>
+EOF
+}
+
 work="$(mktemp -d)"
 trap 'rm -rf -- "${work:?}"' EXIT
 if [[ -n "${key_file}" ]]; then
@@ -125,6 +201,7 @@ release="${out_dir}/dists/${suite}/Release"
 "${gpg_sign[@]}" --local-user "${signer}!" --clearsign --output "${out_dir}/dists/${suite}/InRelease" "${release}"
 "${gpg_sign[@]}" --local-user "${signer}!" --armor --detach-sign --output "${release}.gpg" "${release}"
 cp "${public_key}" "${out_dir}/aurion-archive-keyring.asc"
+write_index "${out_dir}/index.html" "${public_fpr}" "${#debs[@]}"
 
 # Verify as APT would, with the public key only.
 gpg --batch --quiet --dearmor --output "${work}/keyring.gpg" "${public_key}"
