@@ -209,9 +209,8 @@ class TestPlymouth(unittest.TestCase):
         # ../spinner/ was broken at boot and Plymouth fell back to text
         # (found by booting the ISO). The images must be real files.
         debian = ROOT / "branding" / "aurion-branding" / "debian"
-        links = [line for line in (debian / "aurion-branding.links").read_text().splitlines()
-                 if line.strip() and not line.startswith("#")]
-        self.assertFalse([line for line in links if "plymouth" in line], links)
+        # No dh_link list at all: nothing may link the theme to ../spinner/.
+        self.assertEqual(sorted(debian.glob("*.links")), [])
         rules = (debian / "rules").read_text()
         for image in ("bullet", "capslock", "entry", "keyboard", "keymap-render", "lock"):
             self.assertRegex(rules, rf"SPINNER_IMAGES :=.*\b{image}\b")

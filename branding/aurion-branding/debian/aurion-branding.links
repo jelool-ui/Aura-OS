@@ -1,3 +1,0 @@
-# No links: the Plymouth theme must not point to ../spinner/ because the
-# initramfs hook copies only the theme's own directory (the splash failed at
-# boot with broken links). debian/rules copies those images instead.
