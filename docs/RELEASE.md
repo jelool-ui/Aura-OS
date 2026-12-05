@@ -16,7 +16,8 @@ Les deux sont produits par le workflow `Release`
 Décision D11 : la clé est créée par le mainteneur, sur son ordinateur. Elle
 n'est jamais générée par la CI et jamais versionnée.
 
-1. Sur ton ordinateur (Linux, avec `gpg`), depuis une copie du dépôt :
+1. Sur ton ordinateur (Linux, avec `gpg`) ou sur Android avec Termux (voir
+   plus bas), depuis une copie du dépôt :
 
    ```bash
    ./scripts/make-signing-key.sh
@@ -29,7 +30,28 @@ n'est jamais générée par la CI et jamais versionnée.
    - `aurion-archive-keyring.asc` : la clé publique ;
    - `aurion-signing-subkey.asc` : la sous-clé secrète seule.
 
-   GnuPG demande une phrase de passe (recommandé).
+   Le script demande une phrase de passe dans le terminal, deux fois
+   (obligatoire, sauf `--no-passphrase` pour une clé de test). Elle est
+   transmise à GnuPG sans fenêtre « pinentry » : le script fonctionne aussi
+   en SSH ou dans Termux. En cas d'échec, le dossier à moitié créé est
+   supprimé et le script peut être relancé.
+
+   **Android (Termux)** : installe Termux depuis F-Droid (la version du Play
+   Store n'est plus mise à jour), puis :
+
+   ```bash
+   pkg upgrade -y && pkg install git gnupg
+   ```
+
+   ```bash
+   git clone https://github.com/jelool-ui/Aura-OS && cd Aura-OS && bash scripts/make-signing-key.sh
+   ```
+
+   Si `gpg` répond `libgcrypt is too old`, les paquets ne sont pas tous à
+   jour : relance `pkg upgrade -y` (au besoin après `termux-change-repo`).
+   Pour sauvegarder le dossier hors du téléphone :
+   `termux-setup-storage && cp -r ~/aurion-archive-key ~/storage/downloads/`,
+   puis copie-le sur un support externe et efface-le de Téléchargements.
 
 2. Sauvegarde `~/aurion-archive-key/` sur un support hors ligne. Ce dossier
    contient la clé principale et son certificat de révocation

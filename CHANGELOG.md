@@ -38,6 +38,10 @@ projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
   l'installateur, processus, mémoire) ; les pages du Centre d'accueil sont
   ouvertes avec tout l'environnement de la session Plasma (thème, icônes).
 - Pages d'accueil : texte lisible sur la carte du thème sélectionné.
+- `make-signing-key.sh` : la phrase de passe est demandée dans le terminal
+  (deux fois) au lieu d'une fenêtre « pinentry », absente de Termux
+  (Android) et des sessions SSH, où la création échouait (`Timeout`) ; le
+  dossier à moitié créé est supprimé en cas d'échec.
 
 ### Ajouté — phase 7 (installateur)
 - Paquet `aurion-calamares-settings` 0.1.0 : installateur Calamares 3.3

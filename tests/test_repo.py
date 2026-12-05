@@ -147,6 +147,16 @@ class TestSigningAndPublishing(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("never overwritten", result.stderr)
 
+    def test_passphrase_needs_a_terminal(self) -> None:
+        # The passphrase is typed in the terminal (no graphical pinentry, so it
+        # also works in Termux); without one the script stops and leaves nothing.
+        home = self.tmp / "no-tty"
+        result = subprocess.run([str(SCRIPTS / "make-signing-key.sh"), "--home", str(home)],
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("terminal", result.stderr)
+        self.assertFalse(home.exists())
+
     def publish(self, debs: Path, out: Path, key_home: Path | None = None) -> subprocess.CompletedProcess:
         home = key_home or self.key
         return subprocess.run([str(SCRIPTS / "publish-repo.sh"), "--debs", str(debs), "--out", str(out),
