@@ -1,0 +1,28 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Pages read by plasma-welcome from /usr/share/plasma/plasma-welcome/
+# (intro-customization.desktop, extra-pages/NN-Name.qml).
+
+AURION_CONF ?= aurion.conf
+PKG := debian/aurion-welcome-pages
+DEST := $(PKG)/usr/share/plasma/plasma-welcome
+
+conf = $(shell sed -n 's/^$(1)="\(.*\)"$$/\1/p' $(AURION_CONF))
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	mkdir -p build
+	sed -e 's|@AURION_NAME@|$(call conf,AURION_NAME)|g' \
+	    -e 's|@AURION_HOME_URL@|$(call conf,AURION_HOME_URL)|g' \
+	    -e 's|@AURION_BASE_VERSION@|$(call conf,AURION_BASE_VERSION)|g' \
+	    files/intro-customization.desktop.in > build/intro-customization.desktop
+	! grep -q '@AURION_' build/intro-customization.desktop
+
+override_dh_auto_install:
+	install -D -m 0644 build/intro-customization.desktop $(DEST)/intro-customization.desktop
+	install -D -m 0644 -t $(DEST)/extra-pages files/extra-pages/*.qml
+
+override_dh_auto_clean:
+	rm -rf build

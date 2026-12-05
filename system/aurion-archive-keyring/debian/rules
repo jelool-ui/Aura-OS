@@ -1,0 +1,39 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The public key is keys/aurion-archive-keyring.asc, exported by the
+# maintainer with scripts/make-signing-key.sh: the private key never enters
+# the repository nor this build. scripts/build-packages.sh can stage another
+# public key (AURION_ARCHIVE_KEY) for tests.
+
+AURION_CONF ?= aurion.conf
+PKG := debian/aurion-archive-keyring
+SRC_PKG := debian/aurion-apt-source
+KEY := keys/aurion-archive-keyring.asc
+GPG := GNUPGHOME=$(CURDIR)/build/gnupg gpg --batch --quiet
+
+conf = $(shell sed -n 's/^$(1)="\(.*\)"$$/\1/p' $(AURION_CONF))
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	test -s $(KEY) || { echo "missing $(KEY): see scripts/make-signing-key.sh" >&2; exit 1; }
+	mkdir -p -m 0700 build/gnupg
+	# Public material only: one primary key with a signing-capable key.
+	! grep -q 'PRIVATE KEY BLOCK' $(KEY)
+	$(GPG) --with-colons --show-keys $(KEY) > build/key.colons
+	test "$$(grep -c '^pub:' build/key.colons)" = 1
+	awk -F: '$$1 == "pub" || $$1 == "sub" { if ($$12 ~ /s/) ok = 1 } END { exit !ok }' build/key.colons
+	$(GPG) --dearmor --output build/aurion-archive-keyring.gpg $(KEY)
+	sed -e 's|@AURION_REPO_URL@|$(call conf,AURION_REPO_URL)|' \
+	    -e 's|@AURION_SUITE@|$(call conf,AURION_BASE_CODENAME)|' \
+	    files/aurion.sources.in > build/aurion.sources
+	! grep -q '@AURION_' build/aurion.sources
+
+override_dh_auto_install:
+	install -D -m 0644 build/aurion-archive-keyring.gpg $(PKG)/usr/share/keyrings/aurion-archive-keyring.gpg
+	install -D -m 0644 build/aurion.sources $(SRC_PKG)/etc/apt/sources.list.d/aurion.sources
+
+override_dh_auto_clean:
+	rm -rf build

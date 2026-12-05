@@ -1,0 +1,8 @@
+aurion-plasma-theme (0.1.0) resolute; urgency=medium
+
+  * Initial release: AURION Dark and AURION Light colour schemes generated
+    from the palette.
+  * AURION and AURION Light Plasma themes (colours and settings; images
+    fall back to Breeze).
+
+ -- AURION OS Project <noreply@users.noreply.github.com>  Fri, 27 Nov 2026 12:00:00 +0100

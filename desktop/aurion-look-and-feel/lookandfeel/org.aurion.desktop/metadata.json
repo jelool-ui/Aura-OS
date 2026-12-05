@@ -1,0 +1,17 @@
+{
+  "KPackageStructure": "Plasma/LookAndFeel",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "AURION OS Project"
+      }
+    ],
+    "Description": "AURION OS desktop: centred floating panel, AURION Dark colours",
+    "Description[fr]": "Bureau AURION OS : panneau flottant centré, couleurs AURION sombre",
+    "Id": "org.aurion.desktop",
+    "License": "GPL-3.0-or-later",
+    "Name": "AURION",
+    "Name[fr]": "AURION",
+    "Website": "https://github.com/jelool-ui/Aura-OS"
+  }
+}

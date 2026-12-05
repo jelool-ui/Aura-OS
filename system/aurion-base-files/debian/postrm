@@ -1,0 +1,29 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -e
+
+# Give the files back to base-files.
+# - /usr/lib/os-release was removed by dpkg: rename Ubuntu's copy back.
+# - /etc files are not owned by this package: replace ours with Ubuntu's
+#   copy in one rename, then drop the diversion.
+undivert() {
+    if dpkg-divert --listpackage "${1}" | grep -qx aurion-base-files; then
+        if [ -e "${1}.ubuntu" ]; then
+            mv -f "${1}.ubuntu" "${1}"
+        fi
+        dpkg-divert --quiet --package aurion-base-files --no-rename --remove \
+            --divert "${1}.ubuntu" "${1}"
+    fi
+}
+
+case "${1}" in
+    remove | abort-install | disappear)
+        for f in /usr/lib/os-release /etc/lsb-release /etc/issue /etc/issue.net; do
+            undivert "${f}"
+        done
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

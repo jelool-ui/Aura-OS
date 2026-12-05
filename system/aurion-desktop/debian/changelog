@@ -1,0 +1,6 @@
+aurion-desktop (0.1.0) resolute; urgency=medium
+
+  * Initial release: Plasma 6 selection mirrored from kubuntu-desktop 1.496
+    without Kubuntu branding, plus aurion-base-files and aurion-settings.
+
+ -- AURION OS Project <noreply@users.noreply.github.com>  Fri, 27 Nov 2026 12:00:00 +0100

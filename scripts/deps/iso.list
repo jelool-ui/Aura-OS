@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Profile "iso": building the live ISO for resolute. The build host must be
+# Ubuntu 26.04 (debootstrap on 24.04 ships no "resolute" script).
+# Format: <command>|<apt package>|<description>   ("-" as command = check the package only)
+debootstrap|debootstrap|Bootstrap the Ubuntu base root filesystem
+mksquashfs|squashfs-tools|Compress the live root filesystem
+xorriso|xorriso|Create the hybrid bootable ISO image
+grub-mkstandalone|grub2-common|Build GRUB images for the ISO
+-|dosfstools|Create the EFI system partition image
+mcopy|mtools|Populate the EFI image without mounting
+-|grub-pc-bin|BIOS boot support for the ISO
+-|grub-efi-amd64-bin|UEFI GRUB modules
+-|grub-efi-amd64-signed|Canonical-signed UEFI GRUB (Secure Boot)
+-|shim-signed|Secure Boot first-stage loader (Microsoft-signed shim)
+apt-ftparchive|apt-utils|Local APT repository for the ISO build

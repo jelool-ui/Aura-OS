@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Build outputs
+/build/
+/out/
+/dist/
+*.iso
+*.squashfs
+*.img
+chroot/
+
+# Debian packaging artefacts
+*.deb
+*.ddeb
+*.udeb
+*.buildinfo
+*.changes
+*.dsc
+*.tar.xz
+debian/.debhelper/
+debian/*.debhelper.log
+debian/*.substvars
+debian/files
+
+# C++ / Qt / CMake
+CMakeCache.txt
+CMakeFiles/
+CMakeLists.txt.user*
+*.qmlc
+*.jsc
+compile_commands.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+
+# Secrets — never commit
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.gpg
+secrets/
+# OpenPGP secret keys of the archive (scripts/make-signing-key.sh output):
+# only the public key system/aurion-archive-keyring/keys/*.asc is versioned.
+aurion-signing-subkey.asc
+*secret*.asc
+private-keys-v1.d/
+openpgp-revocs.d/

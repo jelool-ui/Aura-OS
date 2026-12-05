@@ -1,0 +1,15 @@
+[SddmGreeterTheme]
+Name=AURION
+Description=AURION OS login screen (Breeze greeter with the AURION identity)
+Description[fr]=Écran de connexion AURION OS (interface Breeze avec l'identité AURION)
+Author=AURION OS Project
+License=GPL-3.0-or-later
+Type=sddm-theme
+Version=0.1.0
+Website=https://github.com/jelool-ui/Aura-OS
+Screenshot=preview.png
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=aurion
+Theme-API=2.0
+QtVersion=6

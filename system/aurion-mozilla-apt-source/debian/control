@@ -1,0 +1,26 @@
+Source: aurion-mozilla-apt-source
+Section: web
+Priority: optional
+Maintainer: AURION OS Project <noreply@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), gpg
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/jelool-ui/Aura-OS
+Vcs-Browser: https://github.com/jelool-ui/Aura-OS
+Vcs-Git: https://github.com/jelool-ui/Aura-OS.git
+
+Package: aurion-mozilla-apt-source
+Architecture: all
+Multi-Arch: foreign
+Depends: ${misc:Depends}
+Description: Mozilla APT repository for Firefox (.deb, not snap)
+ Enables Mozilla's official APT repository (packages.mozilla.org) so that
+ Firefox is installed and updated as a Debian package built by Mozilla,
+ instead of Ubuntu's "firefox" package, which only installs the snap:
+  - deb822 source restricted to Mozilla's signing key (Signed-By);
+  - APT preferences: Firefox packages from Mozilla (priority 1000, which
+    also wins over the higher version number of Ubuntu's snap wrapper),
+    never Ubuntu's.
+ .
+ Removing this package disables the repository; an installed Firefox then
+ stops receiving updates.

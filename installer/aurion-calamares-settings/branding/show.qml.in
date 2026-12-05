@@ -1,0 +1,110 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * AURION OS installer slideshow (Calamares slideshow API 2), shown while the
+ * system is being installed. Colours come from the AURION palette
+ * (@COLOR_*@, filled in at build time); texts are translated through
+ * lang/calamares-aurion_<language>.qm.
+ */
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import calamares.slideshow 1.0
+
+Presentation {
+    id: presentation
+
+    readonly property color background: "@COLOR_VIEW@"
+    readonly property color accent: "@COLOR_ACCENT@"
+    readonly property color textColor: "@COLOR_TEXT@"
+    readonly property color mutedColor: "@COLOR_TEXT_MUTED@"
+
+    Rectangle {
+        anchors.fill: parent
+        color: presentation.background
+        z: -1
+    }
+
+    Timer {
+        interval: 12000
+        running: presentation.activatedInCalamares
+        repeat: true
+        onTriggered: presentation.goToNextSlide()
+    }
+
+    component AurionSlide: Slide {
+        id: slide
+        property string heading
+        property string body
+
+        Column {
+            anchors.centerIn: parent
+            width: Math.min(parent.width * 0.8, 640)
+            spacing: 20
+
+            Image {
+                anchors.horizontalCenter: parent.horizontalCenter
+                source: "logo.png"
+                width: 72
+                height: 72
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+            }
+            Text {
+                width: parent.width
+                text: slide.heading
+                color: presentation.textColor
+                font.pixelSize: 30
+                font.weight: Font.Light
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+            }
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 48
+                height: 3
+                radius: 2
+                color: presentation.accent
+            }
+            Text {
+                width: parent.width
+                text: slide.body
+                color: presentation.mutedColor
+                font.pixelSize: 17
+                lineHeight: 1.3
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+            }
+        }
+    }
+
+    AurionSlide {
+        heading: qsTr("Welcome to AURION OS")
+        body: qsTr("A new generation of computing. The installation takes a few minutes; you can keep using the live session in the meantime.")
+    }
+    AurionSlide {
+        heading: qsTr("A modern Plasma desktop")
+        body: qsTr("KDE Plasma 6 on Wayland, with dark and light AURION themes, rounded windows and a centred taskbar.")
+    }
+    AurionSlide {
+        heading: qsTr("Built on Ubuntu 26.04 LTS")
+        body: qsTr("A long-term supported base with security updates, and thousands of applications in Discover.")
+    }
+    AurionSlide {
+        heading: qsTr("Free software")
+        body: qsTr("You can use, study, change and share AURION OS. No online account is needed.")
+    }
+    AurionSlide {
+        heading: qsTr("Help and feedback")
+        body: qsTr("Report problems and follow the project at @AURION_HOME_URL@")
+    }
+
+    function onActivate() {
+        presentation.currentSlide = 0;
+    }
+
+    function onLeave() {
+    }
+}

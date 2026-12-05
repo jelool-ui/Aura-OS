@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Start the AURION OS installer (Calamares) from the live session. The
+# launcher runs it through sudo: the live user may use sudo without a
+# password, Calamares itself must run as root to partition disks.
+
+set -eu
+
+if [ "$(id -u)" -ne 0 ]; then
+    exec sudo --preserve-env=WAYLAND_DISPLAY,XDG_RUNTIME_DIR,XDG_SESSION_TYPE,XDG_CURRENT_DESKTOP,KDE_FULL_SESSION,KDE_SESSION_VERSION,DISPLAY,XAUTHORITY,LANG,LANGUAGE \
+        "$0" "$@"
+fi
+
+# Calamares runs as root but must open its window in the live user's
+# Wayland session: keep the session's display and use its runtime
+# directory. QT_QPA_PLATFORM falls back to XWayland when Wayland is not
+# available.
+export QT_QPA_PLATFORM="wayland;xcb"
+
+exec calamares -D6 "$@"

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Profile "packaging": building and checking the aurion-* .deb packages.
+# Format: <command>|<apt package>|<description>   ("-" as command = check the package only)
+dpkg-buildpackage|dpkg-dev|Debian package build driver
+debuild|devscripts|Package build helper and checks
+dh|debhelper|debhelper sequencer
+lintian|lintian|Debian package policy checker
+fakeroot|fakeroot|Root-less package builds
+-|build-essential|Implicit build dependency required by dpkg-buildpackage
+rsvg-convert|librsvg2-bin|Render SVG artwork to PNG (aurion-branding)
+-|plymouth-theme-spinner|Boot splash password-dialog images (aurion-branding build)
+-|qt6-l10n-tools|Compile the installer slideshow translations (aurion-calamares-settings build)
+gpg|gpg|Check and dearmor the archive public key (aurion-archive-keyring build)

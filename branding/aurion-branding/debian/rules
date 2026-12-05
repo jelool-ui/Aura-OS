@@ -1,0 +1,49 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Inputs come from shared/ (staged by scripts/build-packages.sh): the palette,
+# the generators and the logo sources. PNG files are rendered here with
+# rsvg-convert, so only vector sources are kept in Git.
+
+SHARED := shared/branding
+PALETTE := $(SHARED)/palette/aurion-colors.json
+PKG := debian/aurion-branding
+ICON_SIZES := 16 22 24 32 48 64 128 256
+WALLPAPER := $(PKG)/usr/share/wallpapers/Aurion
+PLYMOUTH := $(PKG)/usr/share/plymouth/themes/aurion
+# Password-dialog images of plymouth-theme-spinner (GPL-2+), copied as real
+# files: the initramfs hook copies only the theme's own directory, so links
+# to ../spinner/ would be broken at boot and the splash would not start.
+SPINNER := /usr/share/plymouth/themes/spinner
+SPINNER_IMAGES := bullet capslock entry keyboard keymap-render lock
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	python3 $(SHARED)/tools/make-wallpapers.py --palette $(PALETTE) --out build/wallpapers
+	python3 $(SHARED)/tools/make-plymouth.py --palette $(PALETTE) --logo-dir $(SHARED)/logo --out build/plymouth
+	set -e; for svg in build/wallpapers/*/*.svg build/plymouth/throbber-*.svg; do \
+	    rsvg-convert "$$svg" -o "$${svg%.svg}.png"; done
+	rsvg-convert -w 360 build/plymouth/watermark.svg -o build/plymouth/watermark.png
+	rsvg-convert -w 600 -h 375 build/wallpapers/dark/1920x1200.svg -o build/screenshot.png
+	set -e; for size in $(ICON_SIZES); do \
+	    rsvg-convert -w $$size -h $$size $(SHARED)/logo/aurion-symbol.svg -o build/aurion-logo-$$size.png; done
+
+override_dh_auto_install:
+	install -D -m 0644 -t $(PKG)/usr/share/aurion/branding/logo $(SHARED)/logo/*.svg
+	install -D -m 0644 $(SHARED)/logo/aurion-symbol.svg $(PKG)/usr/share/icons/hicolor/scalable/apps/aurion-logo.svg
+	set -e; for size in $(ICON_SIZES); do \
+	    install -D -m 0644 build/aurion-logo-$$size.png \
+	        $(PKG)/usr/share/icons/hicolor/$${size}x$${size}/apps/aurion-logo.png; done
+	install -D -m 0644 build/aurion-logo-256.png $(PKG)/usr/share/pixmaps/aurion-logo.png
+	install -D -m 0644 wallpaper/metadata.json $(WALLPAPER)/metadata.json
+	install -D -m 0644 -t $(WALLPAPER)/contents/images build/wallpapers/light/*.png
+	install -D -m 0644 -t $(WALLPAPER)/contents/images_dark build/wallpapers/dark/*.png
+	install -D -m 0644 build/screenshot.png $(WALLPAPER)/contents/screenshot.png
+	install -D -m 0644 -t $(PLYMOUTH) build/plymouth/aurion.plymouth build/plymouth/watermark.png \
+	    build/plymouth/throbber-*.png
+	set -e; for image in $(SPINNER_IMAGES); do \
+	    install -m 0644 "$$(readlink -f $(SPINNER)/$$image.png)" $(PLYMOUTH)/$$image.png; done
+
+override_dh_auto_clean:
+	rm -rf build

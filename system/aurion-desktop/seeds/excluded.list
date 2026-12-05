@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# kubuntu-desktop relations that aurion-desktop does NOT install.
+# One package per line; the reason follows "#".
+kubuntu-settings-desktop      # Kubuntu branding and defaults; functional settings re-implemented in aurion-settings
+plymouth-theme-kubuntu-logo   # Kubuntu boot splash (plymouth-theme-breeze is kept until aurion-branding)
+plymouth-theme-kubuntu-text   # Kubuntu text boot splash
+kubuntu-wallpapers            # Kubuntu wallpapers (Plasma wallpapers are kept)
+fonts-ubuntu                  # Ubuntu font; AURION uses Inter / JetBrains Mono

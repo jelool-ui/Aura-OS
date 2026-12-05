@@ -1,0 +1,10 @@
+[Desktop Entry]
+# plasma-welcome: first paragraph of the Welcome page (Name), image (Icon),
+# its caption (Comment) and link (URL). Type is required and ignored.
+Type=Application
+Name=Welcome to @AURION_NAME@ — a new generation of computing. Here are the essentials to get started: the look of your desktop, updates and your applications.
+Name[fr]=Bienvenue dans @AURION_NAME@ — une nouvelle génération d'informatique. Voici l'essentiel pour bien commencer : l'apparence de votre bureau, les mises à jour et vos applications.
+Icon=aurion-logo
+Comment=@AURION_NAME@ is based on Ubuntu @AURION_BASE_VERSION@ LTS and KDE Plasma 6.
+Comment[fr]=@AURION_NAME@ est basé sur Ubuntu @AURION_BASE_VERSION@ LTS et KDE Plasma 6.
+URL=@AURION_HOME_URL@

@@ -1,0 +1,189 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# AURION OS — release: signed APT archive on GitHub Pages and the ISO in a
+# draft GitHub Release, from a version tag (vX.Y.Z = AURION_VERSION).
+#
+# Prerequisites (docs/RELEASE.md): public repository, Pages source set to
+# "GitHub Actions", archive public key committed
+# (system/aurion-archive-keyring/keys/), secrets AURION_SIGNING_KEY (signing
+# subkey only) and, if it has one, AURION_SIGNING_PASSPHRASE.
+#
+# The release is created as a draft: the maintainer checks it and publishes
+# it. The APT archive is deployed once the ISO has passed its tests.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build, test and sign the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Free disk space on the runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check the tag, the public key and the signing secret
+        env:
+          AURION_SIGNING_KEY: ${{ secrets.AURION_SIGNING_KEY }}
+        run: |
+          version="$(sed -n 's/^AURION_VERSION="\(.*\)"$/\1/p' aurion.conf)"
+          if [ "${TAG}" != "v${version}" ]; then
+            echo "::error::tag ${TAG} does not match AURION_VERSION ${version} (aurion.conf)"; exit 1
+          fi
+          if [ ! -s system/aurion-archive-keyring/keys/aurion-archive-keyring.asc ]; then
+            echo "::error::archive public key not committed (scripts/make-signing-key.sh, docs/RELEASE.md)"; exit 1
+          fi
+          if [ -z "${AURION_SIGNING_KEY}" ]; then
+            echo "::error::secret AURION_SIGNING_KEY is not set (docs/RELEASE.md)"; exit 1
+          fi
+
+      - name: Signing key files (runner temporary directory, removed at the end)
+        env:
+          AURION_SIGNING_KEY: ${{ secrets.AURION_SIGNING_KEY }}
+          AURION_SIGNING_PASSPHRASE: ${{ secrets.AURION_SIGNING_PASSPHRASE }}
+        run: |
+          umask 077
+          mkdir -p "${RUNNER_TEMP}/signing"
+          printf '%s\n' "${AURION_SIGNING_KEY}" >"${RUNNER_TEMP}/signing/key.asc"
+          printf '%s' "${AURION_SIGNING_PASSPHRASE}" >"${RUNNER_TEMP}/signing/passphrase"
+
+      # debootstrap and chroot need a privileged Ubuntu 26.04 environment.
+      # AURION_RELEASE=1: the archive keyring is required, the ISO must fit in
+      # a release file (< 2 GiB).
+      - name: Build packages, ISO and signed archive (privileged ubuntu:26.04 container)
+        run: |
+          docker run --rm --privileged -v "${PWD}:/src" -v "${RUNNER_TEMP}/signing:/signing:ro" -w /src \
+            -e AURION_RELEASE=1 -e TAG ubuntu:26.04 bash -euo pipefail -c '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends ca-certificates git python3 jq
+            git config --global --add safe.directory /src
+            ./scripts/check-deps.sh --profile core --profile packaging --profile iso --profile repo --install
+            ./scripts/build-packages.sh
+            ./scripts/build-iso.sh
+            passphrase=()
+            [ -s /signing/passphrase ] && passphrase=(--passphrase-file /signing/passphrase)
+            ./scripts/publish-repo.sh --debs out/debs --out out/repo --key-file /signing/key.asc "${passphrase[@]}"
+            # Release files: checksums signed with the archive key.
+            mkdir -p out/release
+            iso="$(basename out/aurion-*.iso)"
+            cp "out/${iso}" out/release/
+            (cd out/release && sha256sum "${iso}" >SHA256SUMS)
+            export GNUPGHOME="$(mktemp -d)"
+            gpg --batch --quiet --import /signing/key.asc
+            sign=(gpg --batch --yes --armor --detach-sign --digest-algo SHA512)
+            [ -s /signing/passphrase ] && sign+=(--pinentry-mode loopback --passphrase-file /signing/passphrase)
+            "${sign[@]}" --output out/release/SHA256SUMS.gpg out/release/SHA256SUMS
+            public=system/aurion-archive-keyring/keys/aurion-archive-keyring.asc
+            gpg --batch --quiet --dearmor --output /tmp/archive.gpg "${public}"
+            gpgv --keyring /tmp/archive.gpg out/release/SHA256SUMS.gpg out/release/SHA256SUMS
+            cp "${public}" out/release/
+            rm -rf "${GNUPGHOME}"
+          '
+          sudo chown -R "$(id -u):$(id -g)" out
+          ls -lh out/release
+
+      - name: Remove the signing key files
+        if: always()
+        run: rm -rf "${RUNNER_TEMP}/signing"
+
+      - name: Enable KVM for QEMU
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+              | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          fi
+
+      - name: Install QEMU and OVMF
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils ovmf
+
+      - name: Boot tests (UEFI, Secure Boot, BIOS)
+        run: |
+          for mode in uefi secureboot bios; do
+            python3 scripts/test-iso.py --iso out/release/aurion-*.iso --mode "${mode}" --out out/iso-test
+          done
+
+      - name: Installation tests (UEFI, Secure Boot, BIOS)
+        run: |
+          for mode in uefi secureboot bios; do
+            python3 scripts/test-install.py --iso out/release/aurion-*.iso --mode "${mode}" --out out/install-test
+          done
+
+      - name: Upload test screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-tests
+          path: |
+            out/iso-test/
+            out/install-test/
+          if-no-files-found: warn
+
+      - name: Upload the APT archive (GitHub Pages)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: out/repo
+
+      - name: Draft GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${TAG#v}"
+          repo_url="$(sed -n 's/^AURION_REPO_URL="\(.*\)"$/\1/p' aurion.conf)"
+          cat >"${RUNNER_TEMP}/notes.md" <<EOF
+          AURION OS ${version} for amd64 (Ubuntu 26.04 LTS, KDE Plasma 6).
+
+          Files:
+          - \`$(basename out/release/aurion-*.iso)\`: live and installation image (BIOS, UEFI, Secure Boot);
+          - \`SHA256SUMS\` and its signature \`SHA256SUMS.gpg\`, made with the AURION OS archive key
+            (\`aurion-archive-keyring.asc\`).
+
+          Verify:
+
+              gpg --import aurion-archive-keyring.asc
+              gpg --verify SHA256SUMS.gpg SHA256SUMS
+              sha256sum -c SHA256SUMS
+
+          Installed systems receive AURION OS updates from the signed APT archive
+          ${repo_url} (package aurion-apt-source). See CHANGELOG.md.
+          EOF
+          gh release create "${TAG}" --draft --verify-tag --title "AURION OS ${version}" \
+            --notes-file "${RUNNER_TEMP}/notes.md" out/release/*
+
+  pages:
+    name: Deploy the APT archive (GitHub Pages)
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@v4

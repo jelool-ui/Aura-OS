@@ -1,0 +1,35 @@
+.\" SPDX-License-Identifier: GPL-3.0-or-later
+.TH AURION-INSTALLER 1 "2026-11-27" "AURION OS" "AURION OS"
+.SH NAME
+aurion-installer \- install AURION OS from the live session
+.SH SYNOPSIS
+.B aurion-installer
+.RI [ calamares-options ]
+.SH DESCRIPTION
+.B aurion-installer
+starts the Calamares system installer with the AURION OS configuration
+(\fI/etc/calamares\fR).
+When it is not run as root, it runs itself again through
+.BR sudo (8),
+keeping the variables of the graphical session (Wayland or X11 display,
+runtime directory, desktop and language), so that the installer window
+opens in the live session.
+Calamares runs with debug level 6; its log is
+\fI/root/.cache/calamares/session.log\fR and is copied to
+\fI/var/log/installer/calamares.log\fR on the installed system.
+.PP
+Options are passed to
+.BR calamares (8).
+.SH FILES
+.TP
+.I /etc/calamares/settings.conf
+Installation sequence.
+.TP
+.I /etc/calamares/modules/
+Module settings.
+.TP
+.I /etc/calamares/branding/aurion/
+AURION OS branding and slideshow.
+.SH SEE ALSO
+.BR calamares (8),
+.BR sudo (8)

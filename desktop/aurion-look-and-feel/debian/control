@@ -1,0 +1,27 @@
+Source: aurion-look-and-feel
+Section: kde
+Priority: optional
+Maintainer: AURION OS Project <noreply@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), librsvg2-bin, python3:any
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/jelool-ui/Aura-OS
+Vcs-Browser: https://github.com/jelool-ui/Aura-OS
+Vcs-Git: https://github.com/jelool-ui/Aura-OS.git
+
+Package: aurion-look-and-feel
+Architecture: all
+Multi-Arch: foreign
+Depends: aurion-branding,
+         aurion-plasma-theme (>= ${source:Version}),
+         kwin-style-breeze,
+         plasma-desktop,
+         plasma-workspace,
+         ${misc:Depends}
+Description: AURION OS global themes for KDE Plasma
+ The "AURION" and "AURION Light" global themes (System Settings >
+ Global Theme):
+  - default layout: one floating bottom panel with the launcher and the
+    task icons centred, the system tray and clock on the right;
+  - AURION colours, Plasma theme and wallpaper, Breeze window decoration;
+  - the AURION session splash screen.

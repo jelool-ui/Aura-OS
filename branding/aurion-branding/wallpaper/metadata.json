@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "AURION OS Project"
+      }
+    ],
+    "Id": "Aurion",
+    "License": "CC-BY-SA-4.0",
+    "Name": "AURION Dawn",
+    "Name[fr]": "AURION Aube"
+  }
+}

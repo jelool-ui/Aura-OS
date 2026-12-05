@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Packages of the AURION OS live image, installed with --no-install-recommends
+# on top of debootstrap's base system. aurion-* packages come from the local
+# repository built from out/debs/.
+#
+# Packages that only add APT sources (aurion-mozilla-apt-source) are
+# installed first by scripts/build-iso.sh, followed by apt-get update, so
+# that the packages of those sources can be listed here. The AURION archive
+# source (aurion-apt-source) is added by build-iso.sh when the archive key
+# exists (see system/aurion-archive-keyring/keys/README.md).
+#
+# Everything here except casper and aurion-calamares-settings (removed by the
+# installer) ends up on installed systems: packages the installed system
+# needs are listed here explicitly, not left as dependencies of the
+# installer, which apt would autoremove with it.
+
+# Kernel and live boot
+linux-generic
+casper
+
+# Installer (live only) and what installed systems need to boot: GRUB for
+# BIOS, UEFI binaries with the Canonical-signed GRUB and Microsoft-signed
+# shim (Secure Boot), EFI boot entries, LUKS encryption.
+aurion-calamares-settings
+grub-pc
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed
+efibootmgr
+cryptsetup
+cryptsetup-initramfs
+# Filesystem tools: the EFI system partition (FAT32) and every filesystem
+# offered by the installer (ext4, btrfs, xfs), also needed by installed
+# systems to check and repair them.
+dosfstools
+e2fsprogs
+btrfs-progs
+xfsprogs
+
+# AURION OS desktop (Plasma 6 selection from kubuntu-desktop, AURION identity)
+aurion-desktop
+
+# Web browser: Firefox as Mozilla's .deb (decision D8 revised in phase 8:
+# Ubuntu only ships it as a snap); French language pack.
+aurion-mozilla-apt-source
+firefox
+firefox-l10n-fr
+
+# Welcome Center (first login) with the AURION pages
+plasma-welcome
+aurion-welcome-pages
+
+# Everyday applications (recommended by aurion-desktop, chosen explicitly)
+dolphin
+konsole
+kate
+ark
+gwenview
+okular
+kde-spectacle
+kcalc
+plasma-discover
+plasma-nm
+network-manager
+plasma-pa
+ksshaskpass
+kwalletmanager
+partitionmanager
+
+# Hardware support, fonts and base tools
+fwupd
+power-profiles-daemon
+upower
+udisks2
+bluez
+fonts-noto-core
+fonts-noto-color-emoji
+locales
+sudo
+less
+nano

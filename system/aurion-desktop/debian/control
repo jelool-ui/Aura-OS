@@ -1,0 +1,27 @@
+Source: aurion-desktop
+Section: metapackages
+Priority: optional
+Maintainer: AURION OS Project <noreply@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/jelool-ui/Aura-OS
+Vcs-Browser: https://github.com/jelool-ui/Aura-OS
+Vcs-Git: https://github.com/jelool-ui/Aura-OS.git
+
+Package: aurion-desktop
+Architecture: all
+Depends: aurion-base-files (>= ${source:Version}),
+         aurion-settings (>= ${source:Version}),
+         ${aurion:Depends},
+         ${misc:Depends}
+Recommends: fonts-inter,
+            fonts-jetbrains-mono,
+            ${aurion:Recommends}
+Description: AURION OS desktop system (metapackage)
+ Installs the complete AURION OS desktop: KDE Plasma 6 on Wayland with
+ the same component selection as Kubuntu, without the Kubuntu branding,
+ plus the AURION OS identification and default settings.
+ .
+ The Plasma selection is mirrored from kubuntu-desktop; the packages left
+ out and the reasons are listed in seeds/excluded.list of the source.

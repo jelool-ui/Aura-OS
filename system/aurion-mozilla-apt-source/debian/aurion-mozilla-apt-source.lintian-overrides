@@ -1,0 +1,6 @@
+# The APT pin is the purpose of this package, which the administrator
+# installs (or removes) to choose Firefox from Mozilla's repository: without
+# it APT prefers Ubuntu's "firefox" package (higher version, installs the
+# snap). Same file as documented by Mozilla for its repository; it only
+# matches firefox* packages.
+package-installs-apt-preferences [etc/apt/preferences.d/mozilla.pref]

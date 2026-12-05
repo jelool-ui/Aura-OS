@@ -1,0 +1,6 @@
+aurion-sddm-theme (0.1.0) resolute; urgency=medium
+
+  * Initial release: AURION identity (wallpaper, logo, colour) on the Breeze
+    SDDM greeter.
+
+ -- AURION OS Project <noreply@users.noreply.github.com>  Fri, 27 Nov 2026 12:00:00 +0100

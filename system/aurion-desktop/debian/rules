@@ -1,0 +1,13 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The seed lists are turned into the ${aurion:Depends} and
+# ${aurion:Recommends} substitution variables.
+
+seed = $(shell sed -e 's/\#.*//' -e '/^[[:space:]]*$$/d' seeds/$(1).list | paste -sd, | sed 's/,/, /g')
+
+%:
+	dh $@
+
+execute_before_dh_gencontrol:
+	echo 'aurion:Depends=$(call seed,depends)' >> debian/aurion-desktop.substvars
+	echo 'aurion:Recommends=$(call seed,recommends)' >> debian/aurion-desktop.substvars

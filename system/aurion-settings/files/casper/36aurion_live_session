@@ -1,0 +1,50 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# AURION OS live session settings (casper-bottom, runs only when booting the
+# live image; /root is the live system). casper's own 34disable_kde_services
+# applies these only to Kubuntu's settings directory, which AURION OS does
+# not ship, so the live session would lock its screen, blank it, suspend,
+# index files and prompt for a wallet.
+
+PREREQ=""
+DESCRIPTION="Configuring the AURION OS live session..."
+
+prereqs()
+{
+    echo "${PREREQ}"
+}
+
+case ${1} in
+    prereqs)
+        prereqs
+        exit 0
+        ;;
+esac
+
+# Provided by casper inside the initramfs.
+# shellcheck source=/dev/null
+. /scripts/casper-functions
+
+log_begin_msg "${DESCRIPTION}"
+
+xdg=/root/etc/xdg
+mkdir -p "${xdg}"
+
+# No automatic screen lock (the live user has no password).
+printf '[Daemon]\nAutolock=false\nLockOnResume=false\nTimeout=0\n' >"${xdg}/kscreenlockerrc"
+
+# No dimming, screen blanking or automatic suspend.
+for profile in AC Battery LowBattery; do
+    printf '[%s][Display]\nDimDisplayWhenIdle=false\nTurnOffDisplayWhenIdle=false\n\n' "${profile}"
+    printf '[%s][SuspendAndShutdown]\nAutoSuspendAction=0\n\n' "${profile}"
+done >"${xdg}/powerdevilrc"
+
+# No file indexing and no wallet prompts in a throw-away session.
+printf '[Basic Settings]\nIndexing-Enabled=false\n' >"${xdg}/baloofilerc"
+printf '[Wallet]\nEnabled=false\n' >"${xdg}/kwalletrc"
+
+# Update notifications make no sense on a read-only live medium.
+rm -f "${xdg}/autostart/org.kde.discover.notifier.desktop"
+
+log_end_msg

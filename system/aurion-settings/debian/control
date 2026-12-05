@@ -1,0 +1,39 @@
+Source: aurion-settings
+Section: kde
+Priority: optional
+Maintainer: AURION OS Project <noreply@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/jelool-ui/Aura-OS
+Vcs-Browser: https://github.com/jelool-ui/Aura-OS
+Vcs-Git: https://github.com/jelool-ui/Aura-OS.git
+
+Package: aurion-settings
+Architecture: all
+Depends: aurion-branding,
+         aurion-look-and-feel,
+         aurion-plasma-theme,
+         aurion-sddm-theme,
+         kwin-style-breeze,
+         breeze-icon-theme,
+         fonts-inter,
+         fonts-jetbrains-mono,
+         kwin-wayland,
+         sddm,
+         ${misc:Depends}
+Conflicts: kubuntu-settings-desktop
+Description: AURION OS default session settings
+ System-wide defaults for the AURION OS Plasma session:
+  - "AURION" global theme: centred floating panel, AURION Dark colours,
+    AURION Plasma theme, wallpaper and splash screen, Inter and JetBrains
+    Mono fonts, Breeze Dark icons (each user can change them in System
+    Settings);
+  - Breeze window decoration with rounded corners and a centred title;
+  - AURION login screen;
+  - SDDM greeter running on Wayland (KWin), Plasma session preselected;
+  - SSH passphrase prompts through ksshaskpass when it is installed;
+  - AURION OS name and logo in "About this System";
+  - live image only (casper): no screen lock, blanking, suspend, file
+    indexing or wallet prompts in the live session.
+

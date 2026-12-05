@@ -1,0 +1,19 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+# shared/ (palette, generators) is staged by scripts/build-packages.sh.
+
+SHARED := shared/branding
+THEME := debian/aurion-sddm-theme/usr/share/sddm/themes/aurion
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	python3 $(SHARED)/tools/make-wallpapers.py --palette $(SHARED)/palette/aurion-colors.json --out build/wallpapers
+	rsvg-convert -w 600 -h 338 build/wallpapers/dark/1920x1080.svg -o build/preview.png
+
+override_dh_auto_install:
+	install -D -m 0644 -t $(THEME) theme/Main.qml theme/metadata.desktop theme/theme.conf build/preview.png
+
+override_dh_auto_clean:
+	rm -rf build

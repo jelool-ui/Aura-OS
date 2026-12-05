@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# AURION OS — repository validation.
+# The main job runs inside an Ubuntu 26.04 container (the reference build
+# host) and executes the same checks as `make check`.
+
+name: Validate
+
+on:
+  push:
+    branches: ["main", "claude/**", "feature/**", "fix/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Lint & tests (Ubuntu 26.04)
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    timeout-minutes: 20
+    env:
+      NO_COLOR: "1"
+      DEBIAN_FRONTEND: noninteractive
+
+    steps:
+      # git must exist before checkout, otherwise actions/checkout downloads a
+      # tarball without .git and lint.sh (git ls-files) cannot run.
+      - name: Install tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            ca-certificates git python3 jq shellcheck yamllint make qt6-declarative-dev-tools
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Trust the workspace
+        run: git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+
+      - name: Audit build environment
+        run: ./scripts/check-env.sh
+
+      - name: Check dependencies (core, lint)
+        run: ./scripts/check-deps.sh --profile core --profile lint
+
+      - name: Manifests resolve on Ubuntu 26.04
+        run: ./scripts/check-deps.sh --profile all --available
+
+      - name: Static checks
+        run: ./scripts/lint.sh
+
+      - name: Unit & functional tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Check for committed secrets
+        run: |
+          if git ls-files | grep -E '(^|/)(\.env(\..*)?|.*\.(pem|key|p12)|id_(rsa|ed25519))$'; then
+            echo "::error::Files that look like secrets are tracked by Git."
+            exit 1
+          fi
+          # OpenPGP secret keys (the archive key is public only).
+          if git grep -l 'BEGIN PGP PRIVATE KEY BLOCK' -- ':!.github/workflows/validate.yml'; then
+            echo "::error::An OpenPGP secret key is tracked by Git."
+            exit 1
+          fi
+
+  packages:
+    name: Packages — build, lintian, lifecycle (Ubuntu 26.04)
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    timeout-minutes: 30
+    env:
+      NO_COLOR: "1"
+      DEBIAN_FRONTEND: noninteractive
+
+    steps:
+      - name: Install base tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates git python3 jq
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Trust the workspace
+        run: git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+
+      - name: Install packaging dependencies
+        run: ./scripts/check-deps.sh --profile core --profile packaging --install
+
+      - name: Build packages (lintian errors and warnings fail)
+        run: ./scripts/build-packages.sh
+
+      - name: Lifecycle tests (install, upgrade, remove, purge)
+        run: ./scripts/test-packages.sh --yes
+
+      - name: Signed APT archive (throwaway key, local server)
+        run: |
+          ./scripts/check-deps.sh --profile repo --install
+          ./scripts/test-repo.sh --yes
+
+      - name: Kubuntu drift (informational, see kubuntu-drift.yml)
+        run: |
+          python3 system/aurion-desktop/kubuntu-seeds.py --check \
+            || echo "::warning title=kubuntu-desktop drift::seeds differ, see kubuntu-seeds.py --check"
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurion-debs
+          path: out/debs/*.deb
+          if-no-files-found: error
+
+  workflows:
+    name: Lint GitHub workflows (actionlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Go is preinstalled on GitHub-hosted runners; the module download is
+      # verified against the Go checksum database (no curl | bash).
+      - name: actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          "$(go env GOPATH)/bin/actionlint"

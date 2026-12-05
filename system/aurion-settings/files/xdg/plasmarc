@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# AURION OS default Plasma theme (package aurion-plasma-theme).
+[Theme]
+name=aurion

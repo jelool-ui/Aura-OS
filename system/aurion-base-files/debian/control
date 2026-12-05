@@ -1,0 +1,28 @@
+Source: aurion-base-files
+Section: admin
+Priority: optional
+Maintainer: AURION OS Project <noreply@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), python3:any
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/jelool-ui/Aura-OS
+Vcs-Browser: https://github.com/jelool-ui/Aura-OS
+Vcs-Git: https://github.com/jelool-ui/Aura-OS.git
+
+Package: aurion-base-files
+Architecture: all
+Depends: base-files (>= 14ubuntu6), ${misc:Depends}
+Recommends: aurion-branding
+Description: AURION OS system identification
+ Identifies the system as AURION OS: /usr/lib/os-release (also read
+ through /etc/os-release and by lsb_release), /etc/lsb-release,
+ /etc/issue and /etc/issue.net.
+ .
+ The original Ubuntu files are kept with dpkg-divert under the
+ ".ubuntu" suffix and restored when this package is removed. The Ubuntu
+ codename is kept in VERSION_CODENAME and UBUNTU_CODENAME so that tools
+ and third-party repositories keep working.
+ .
+ AURION OS uses the Ubuntu archive: the python-apt and distro-info data
+ for "aurion" point to Ubuntu's, so add-apt-repository, PPAs and the
+ software sources settings keep working.
