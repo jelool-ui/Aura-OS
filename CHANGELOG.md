@@ -25,6 +25,11 @@ projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
   la date du dernier commit ; `build-packages.sh` le refuse désormais pour
   une construction de publication (`AURION_RELEASE=1`).
 
+### Supprimé
+- `aurion-branding.links`, qui ne contenait plus que des commentaires
+  depuis que le thème Plymouth copie ses images (`debian/rules`) au lieu de
+  les lier à `../spinner/`. Le test vérifie qu'aucune liste de liens n'existe.
+
 ## [0.1.0] — 2026-12-05
 
 Première version : étiquette `v0.1.0`, construite, testée et signée par le
