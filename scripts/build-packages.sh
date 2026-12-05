@@ -99,6 +99,16 @@ mkdir -p "${BUILD_DIR}" "${OUT_DIR}"
 # byte for byte, whatever the checkout date of the files or later commits
 # elsewhere in the repository.
 fixed_epoch="${SOURCE_DATE_EPOCH:-}"
+# A shallow clone (CI checkout with fetch-depth 1) only knows its last commit:
+# every package would get that date. Refused for a release build, warned
+# otherwise.
+if [[ -z "${fixed_epoch}" && "$(git -C "${AURION_ROOT}" rev-parse --is-shallow-repository 2>/dev/null)" == true ]]; then
+    if [[ "${AURION_RELEASE:-0}" == 1 ]]; then
+        log_error "shallow git clone: packages would not be reproducible (fetch the full history: actions/checkout fetch-depth: 0)"
+        exit 1
+    fi
+    log_warn "shallow git clone: package dates come from the last commit only (not reproducible)"
+fi
 package_epoch() {
     local src="$1" epoch
     if [[ -n "${fixed_epoch}" ]]; then

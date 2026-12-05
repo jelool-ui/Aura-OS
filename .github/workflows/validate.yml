@@ -88,6 +88,10 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Full history: build-packages.sh dates each package from the last
+          # commit that changed it (reproducible packages).
+          fetch-depth: 0
 
       - name: Trust the workspace
         run: git config --global --add safe.directory "${GITHUB_WORKSPACE}"

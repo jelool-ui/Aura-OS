@@ -20,6 +20,10 @@ projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
   modifié ses sources (et non du dernier commit du dépôt), et ses fichiers
   reçoivent tous cette date. Avant, un simple commit de documentation, ou la
   date d'extraction des fichiers, changeait les octets des `.deb`.
+- Workflows `Validate`, `ISO`, `Release` et `Pages` : historique git complet
+  (`fetch-depth: 0`). Avec un clone superficiel, tous les paquets prenaient
+  la date du dernier commit ; `build-packages.sh` le refuse désormais pour
+  une construction de publication (`AURION_RELEASE=1`).
 
 ## [0.1.0] — 2026-12-05
 
