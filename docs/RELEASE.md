@@ -93,6 +93,12 @@ APT sans compte GitHub.
    Vérifie d'abord qu'aucun secret n'est versionné : la CI le contrôle à
    chaque push (`Validate`, étape *Check for committed secrets*).
 2. *Settings → Pages → Build and deployment → Source : GitHub Actions*.
+3. *Settings → Environments → github-pages → Deployment branches and tags* :
+   ajoute une règle d'étiquette (*Add deployment branch or tag rule*, type
+   *Tag*) avec le motif `v*`. Par défaut, l'environnement `github-pages` créé
+   par GitHub n'accepte que la branche par défaut, et le déploiement du dépôt
+   APT lancé par une étiquette `vX.Y.Z` serait refusé (*not allowed to deploy
+   to github-pages due to environment protection rules*).
 
 ## 3. À chaque version
 
