@@ -7,6 +7,11 @@ projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.1.0] — 2026-12-05
+
+Première version : étiquette `v0.1.0`, construite, testée et signée par le
+workflow `Release` (clé du dépôt `9E94381F11BB1C5A81572F54583E9DD510D9C23E`).
+
 ### Ajouté — phase 8 (publication)
 - Dépôt APT signé : paquet source `aurion-archive-keyring` (clé publique
   `aurion-archive-keyring`, source deb822 `aurion-apt-source` avec
