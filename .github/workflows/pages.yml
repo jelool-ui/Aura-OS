@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# AURION OS — republish the signed APT archive on GitHub Pages, without a new
+# release: rebuilds the aurion-* packages from the chosen branch, signs the
+# archive with the AURION_SIGNING_KEY secret and deploys it (with its home
+# page). Started by hand: Actions > Pages > Run workflow.
+#
+# Use it for a change of the archive itself (home page, a fix that does not
+# need a new ISO). The Release workflow stays the way to publish a version.
+
+name: Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and sign the APT archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check the public key and the signing secret
+        env:
+          AURION_SIGNING_KEY: ${{ secrets.AURION_SIGNING_KEY }}
+        run: |
+          if [ ! -s system/aurion-archive-keyring/keys/aurion-archive-keyring.asc ]; then
+            echo "::error::archive public key not committed (scripts/make-signing-key.sh, docs/RELEASE.md)"; exit 1
+          fi
+          if [ -z "${AURION_SIGNING_KEY}" ]; then
+            echo "::error::secret AURION_SIGNING_KEY is not set (docs/RELEASE.md)"; exit 1
+          fi
+
+      - name: Signing key files (runner temporary directory, removed at the end)
+        env:
+          AURION_SIGNING_KEY: ${{ secrets.AURION_SIGNING_KEY }}
+          AURION_SIGNING_PASSPHRASE: ${{ secrets.AURION_SIGNING_PASSPHRASE }}
+        run: |
+          umask 077
+          mkdir -p "${RUNNER_TEMP}/signing"
+          printf '%s\n' "${AURION_SIGNING_KEY}" >"${RUNNER_TEMP}/signing/key.asc"
+          printf '%s' "${AURION_SIGNING_PASSPHRASE}" >"${RUNNER_TEMP}/signing/passphrase"
+
+      - name: Build packages and signed archive (ubuntu:26.04 container)
+        run: |
+          docker run --rm -v "${PWD}:/src" -v "${RUNNER_TEMP}/signing:/signing:ro" -w /src \
+            -e AURION_RELEASE=1 ubuntu:26.04 bash -euo pipefail -c '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends ca-certificates git python3
+            git config --global --add safe.directory /src
+            ./scripts/check-deps.sh --profile core --profile packaging --profile repo --install
+            ./scripts/build-packages.sh
+            passphrase=()
+            [ -s /signing/passphrase ] && passphrase=(--passphrase-file /signing/passphrase)
+            ./scripts/publish-repo.sh --debs out/debs --out out/repo --key-file /signing/key.asc "${passphrase[@]}"
+          '
+          sudo chown -R "$(id -u):$(id -g)" out
+          ls -l out/repo
+
+      - name: Remove the signing key files
+        if: always()
+        run: rm -rf "${RUNNER_TEMP}/signing"
+
+      - name: Upload the APT archive (GitHub Pages)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: out/repo
+
+  pages:
+    name: Deploy the APT archive (GitHub Pages)
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@v4

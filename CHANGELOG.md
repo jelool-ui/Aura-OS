@@ -7,6 +7,25 @@ projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- Page d'accueil du dépôt APT (`index.html`, écrite par `publish-repo.sh`) :
+  à quoi sert le dépôt, empreinte de la clé, utilisation manuelle, lien vers
+  les versions. L'adresse du dépôt affichait une erreur 404 dans un
+  navigateur.
+- Workflow `Pages` (lancé à la main) : republie le dépôt APT signé sans
+  nouvelle version.
+
+### Corrigé
+- Paquets reproductibles : chaque paquet est daté du dernier commit qui a
+  modifié ses sources (et non du dernier commit du dépôt), et ses fichiers
+  reçoivent tous cette date. Avant, un simple commit de documentation, ou la
+  date d'extraction des fichiers, changeait les octets des `.deb`.
+
+## [0.1.0] — 2026-12-05
+
+Première version : étiquette `v0.1.0`, construite, testée et signée par le
+workflow `Release` (clé du dépôt `9E94381F11BB1C5A81572F54583E9DD510D9C23E`).
+
 ### Ajouté — phase 8 (publication)
 - Dépôt APT signé : paquet source `aurion-archive-keyring` (clé publique
   `aurion-archive-keyring`, source deb822 `aurion-apt-source` avec

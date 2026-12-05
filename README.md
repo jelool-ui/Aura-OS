@@ -27,8 +27,10 @@ ordinateurs de bureau et portables.
 > (panneau centré, thèmes clair et sombre, coins arrondis, écran de
 > connexion), une image ISO live avec l'installateur Calamares, Firefox (.deb
 > de Mozilla) et le Centre d'accueil, ainsi que la chaîne de publication
-> (dépôt APT signé, GitHub Release). La première publication 0.1.0 attend la
-> clé du mainteneur : voir [docs/RELEASE.md](docs/RELEASE.md) et
+> (dépôt APT signé, GitHub Release). La version 0.1.0 a été construite,
+> testée et signée par la CI : dépôt APT sur
+> <https://jelool-ui.github.io/Aura-OS/>, ISO et `SHA256SUMS` signés dans la
+> GitHub Release `v0.1.0`. Voir [docs/RELEASE.md](docs/RELEASE.md) et
 > [docs/TECHNICAL_PLAN.md](docs/TECHNICAL_PLAN.md) §8.
 
 ## Organisation du dépôt

@@ -127,6 +127,28 @@ APT sans compte GitHub.
    - déploie le dépôt APT sur GitHub Pages.
 5. Vérifie le brouillon (*Releases*), puis publie-le.
 
+## Republier le dépôt APT sans nouvelle version
+
+Le workflow `Pages` (`.github/workflows/pages.yml`) reconstruit les paquets
+`aurion-*` de la branche choisie, signe le dépôt avec le secret
+`AURION_SIGNING_KEY` et le redéploie sur GitHub Pages, avec sa page
+d'accueil. Il ne touche ni à l'ISO ni aux Releases.
+
+*Actions → Pages → Run workflow*, branche `main`.
+
+Les paquets sont reproductibles : `build-packages.sh` date chaque paquet du
+dernier commit qui a modifié ses sources et donne cette date à tous ses
+fichiers, si bien que les mêmes sources donnent les mêmes `.deb`, octet pour
+octet, quelle que soit la date d'extraction des fichiers ou les commits
+faits ailleurs dans le dépôt. Republier sans changer les sources d'un paquet
+ne propose donc aucune mise à jour. Pour livrer un paquet modifié, augmente
+sa version (`debian/changelog`) avant de republier.
+
+Exception unique : les paquets 0.1.0 ont été publiés avant cette règle. La
+première republication les remplace par des `.deb` de même version mais
+d'octets différents ; les systèmes installés ne les réinstallent pas (même
+version) et ne voient aucun changement.
+
 ## Vérifier une version publiée
 
 Sur n'importe quel ordinateur :
